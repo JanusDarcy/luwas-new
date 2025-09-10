@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:luwas_travel_app/features/auth/services/auth_service.dart';
 import 'package:luwas_travel_app/theme/app_text_style.dart';
-import 'package:luwas_travel_app/widgets/email_text_field.dart';
 import 'package:luwas_travel_app/widgets/password_text_field.dart';
 import 'package:luwas_travel_app/widgets/custom_button.dart';
 import 'package:luwas_travel_app/widgets/forgot_password_dialog.dart';
@@ -47,22 +46,45 @@ class _LogInPageState extends State<LogInPage> {
                     Text("Login", style: AppTextStyle.bold(fontSize: 32)),
                     const SizedBox(height: 30),
 
-                    // Email / Password
-                    EmailTextField(emailController: _emailController),
+                    // Email Field with General Validation
+                    TextFormField(
+                      controller: _emailController,
+                      decoration: const InputDecoration(
+                        labelText: "Email",
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return "Please enter your email";
+                        }
+                        // ✅ General email validation
+                        final emailRegex =
+                            RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+                        if (!emailRegex.hasMatch(value.trim())) {
+                          return "Please enter a valid email address";
+                        }
+                        return null;
+                      },
+                    ),
                     const SizedBox(height: 15),
+
+                    // Password Field
                     PasswordTextField(
                       passwordController: _passwordController,
                       labelText: 'Password',
                       validatorText: 'Please enter your password',
                     ),
                     const SizedBox(height: 10),
+
+                    // Forgot Password
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
                         onPressed: () {
                           showDialog(
                             context: context,
-                            builder: (context) => const ForgotPasswordDialog(),
+                            builder: (context) =>
+                                const ForgotPasswordDialog(),
                           );
                         },
                         child: const Text("Forgot Password?"),
@@ -71,7 +93,10 @@ class _LogInPageState extends State<LogInPage> {
                     const SizedBox(height: 25),
 
                     // Email login
-                    CustomButton(title: 'Login', onPressed: _onEmailLoginPressed),
+                    CustomButton(
+                      title: 'Login',
+                      onPressed: _onEmailLoginPressed,
+                    ),
                     const SizedBox(height: 20),
 
                     // Divider
@@ -91,19 +116,30 @@ class _LogInPageState extends State<LogInPage> {
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
-                        onPressed: _isGoogleLoading ? null : _onGoogleSignInPressed,
-                        icon: Image.asset('assets/google-icon.png', height: 20, width: 20),
+                        onPressed:
+                            _isGoogleLoading ? null : _onGoogleSignInPressed,
+                        icon: Image.asset(
+                          'assets/google-icon.png',
+                          height: 20,
+                          width: 20,
+                        ),
                         label: _isGoogleLoading
                             ? const SizedBox(
                                 height: 18,
                                 width: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2),
                               )
-                            : const Text("Continue with Google", style: TextStyle(fontSize: 16)),
+                            : const Text(
+                                "Continue with Google",
+                                style: TextStyle(fontSize: 16),
+                              ),
                         style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 12, horizontal: 20),
                           side: const BorderSide(color: Colors.grey),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
                         ),
                       ),
                     ),
@@ -160,7 +196,7 @@ class _LogInPageState extends State<LogInPage> {
 
   Future<void> _onGoogleSignInPressed() async {
     setState(() => _isGoogleLoading = true);
-    final result = await _authService.signInWithGoogle(); // ✅ correct method name
+    final result = await _authService.signInWithGoogle();
     setState(() => _isGoogleLoading = false);
 
     result.fold(

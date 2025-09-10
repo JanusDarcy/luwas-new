@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:luwas_travel_app/features/auth/services/auth_service.dart';
 import 'package:luwas_travel_app/theme/app_text_style.dart';
-import 'package:luwas_travel_app/widgets/email_text_field.dart';
 import 'package:luwas_travel_app/widgets/password_text_field.dart';
 import 'package:luwas_travel_app/widgets/custom_button.dart';
-import 'package:luwas_travel_app/widgets/forgot_password_dialog.dart';
 import 'package:luwas_travel_app/components/home_section.dart';
 import 'package:luwas_travel_app/features/auth/models/failure.dart';
 
@@ -59,6 +57,7 @@ class _SignUpPageState extends State<SignUpPage> {
                     Text("Sign Up", style: AppTextStyle.bold(fontSize: 32)),
                     const SizedBox(height: 30),
 
+                    // Name Field
                     TextFormField(
                       controller: _nameController,
                       decoration: const InputDecoration(labelText: 'Name'),
@@ -71,9 +70,28 @@ class _SignUpPageState extends State<SignUpPage> {
                     ),
                     const SizedBox(height: 15),
 
-                    EmailTextField(emailController: _emailController),
+                    // ✅ Email Field with General Validation
+                    TextFormField(
+                      controller: _emailController,
+                      decoration: const InputDecoration(
+                        labelText: 'Email',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return "Please enter your email";
+                        }
+                        final emailRegex =
+                            RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+                        if (!emailRegex.hasMatch(value.trim())) {
+                          return "Please enter a valid email address";
+                        }
+                        return null;
+                      },
+                    ),
                     const SizedBox(height: 15),
 
+                    // Password Field
                     PasswordTextField(
                       passwordController: _passwordController,
                       labelText: 'Password',
@@ -81,14 +99,18 @@ class _SignUpPageState extends State<SignUpPage> {
                     ),
                     const SizedBox(height: 15),
 
+                    // Confirm Password Field
                     TextFormField(
                       controller: _confirmController,
                       obscureText: _obscureConfirm,
                       decoration: InputDecoration(
                         labelText: 'Confirm Password',
+                        border: const OutlineInputBorder(),
                         suffixIcon: IconButton(
                           icon: Icon(
-                            _obscureConfirm ? Icons.visibility_off : Icons.visibility,
+                            _obscureConfirm
+                                ? Icons.visibility_off
+                                : Icons.visibility,
                           ),
                           onPressed: () => setState(() {
                             _obscureConfirm = !_obscureConfirm;
@@ -96,29 +118,18 @@ class _SignUpPageState extends State<SignUpPage> {
                         ),
                       ),
                       validator: (v) {
-                        if ((v ?? '').isEmpty) return 'Please confirm your password';
+                        if ((v ?? '').isEmpty) {
+                          return 'Please confirm your password';
+                        }
                         if (v != _passwordController.text) {
                           return 'Passwords do not match';
                         }
                         return null;
                       },
                     ),
-                    const SizedBox(height: 10),
-
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: () {
-                          showDialog(
-                            context: context,
-                            builder: (context) => const ForgotPasswordDialog(),
-                          );
-                        },
-                        child: const Text("Forgot Password?"),
-                      ),
-                    ),
                     const SizedBox(height: 20),
 
+                    // Sign Up Button
                     CustomButton(
                       title: _saving ? 'Creating account…' : 'Sign Up',
                       onPressed: _saving ? null : _onSignUpPressed,
@@ -137,6 +148,7 @@ class _SignUpPageState extends State<SignUpPage> {
                     ),
                     const SizedBox(height: 12),
 
+                    // Google Sign Up
                     OutlinedButton.icon(
                       onPressed: _googleSaving ? null : _onGoogleSignUpPressed,
                       icon: _googleSaving

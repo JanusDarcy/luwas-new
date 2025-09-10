@@ -27,6 +27,18 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
       return;
     }
 
+    // ✅ Extra validation: make sure it's a proper email
+    final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+    if (!emailRegex.hasMatch(email)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Please enter a valid email address"),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isLoading = true);
 
     final result = await _authService.resetPassword(email);
@@ -45,7 +57,8 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text("Password reset email sent to $email."),
+            // ✅ Show trimmed + validated email only
+            content: Text("Password reset email sent to $email"),
             backgroundColor: Colors.green,
           ),
         );
@@ -60,7 +73,8 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text("Enter your email to receive password reset instructions."),
+          const Text(
+              "Enter your email to receive password reset instructions."),
           const SizedBox(height: 10),
           TextField(
             controller: _emailController,
@@ -83,7 +97,8 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
               ? const SizedBox(
                   height: 18,
                   width: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.white),
                 )
               : const Text("Reset"),
         ),

@@ -16,6 +16,7 @@ import 'package:luwas_travel_app/components/destination_page.dart';
 import 'package:luwas_travel_app/components/itinerary_page.dart';
 import 'package:luwas_travel_app/components/travel_history_page.dart';
 import 'package:luwas_travel_app/components/chat_support_page.dart';
+import 'package:luwas_travel_app/components/promo_page.dart';   // ✅ Added promo page
 import 'package:luwas_travel_app/screens/profile_page.dart';
 
 class SupportPage extends StatelessWidget {
@@ -39,7 +40,7 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  // App Check (DEV providers). Switch to deviceCheck/playIntegrity for prod.
+  // App Check
   if (defaultTargetPlatform == TargetPlatform.iOS) {
     await FirebaseAppCheck.instance.activate(
       appleProvider: AppleProvider.debug,
@@ -49,7 +50,6 @@ Future<void> main() async {
       androidProvider: AndroidProvider.debug,
     );
   } else {
-    // Fallback for other platforms
     await FirebaseAppCheck.instance.activate();
   }
 
@@ -109,6 +109,7 @@ class MyApp extends StatelessWidget {
         '/destinations': (context) => const DestinationPage(),
         '/itineraries': (context) => const ItineraryPage(),
         '/travel-history': (context) => const TravelHistoryPage(),
+        '/promo': (context) => const PromoPage(),       // ✅ Added promo
         '/support': (context) => const SupportPage(),
         '/profile': (context) => const ProfilePage(),
         '/chat_support': (context) => const ChatSupportPage(),

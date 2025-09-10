@@ -8,7 +8,13 @@ import 'dart:convert';
 
 class BookingFormPage extends StatefulWidget {
   final Map<String, dynamic> destination;
-  const BookingFormPage({super.key, required this.destination});
+  final String groupSize; // ✅ optional with default
+
+  const BookingFormPage({
+    super.key,
+    required this.destination,
+    this.groupSize = 'Group of 1', // ✅ default fallback
+  });
 
   @override
   State<BookingFormPage> createState() => _BookingFormPageState();
@@ -24,10 +30,29 @@ class _BookingFormPageState extends State<BookingFormPage> {
   final _returnController = TextEditingController();
   final _specialRequestsController = TextEditingController();
 
-  int _travelers = 1;
   bool _isSubmitting = false;
   User? currentUser;
 
+  // ————————— Helpers —————————
+  int _getGroupMultiplier(String groupSize) {
+    switch (groupSize) {
+      case 'Group of 2-3':
+        return 3;
+      case 'Group of 4-5':
+        return 5;
+      case 'Group of 6':
+        return 6;
+      default:
+        return 1; // ✅ fallback for "Group of 1"
+    }
+  }
+
+  double _parsePrice(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value.toString()) ?? 0.0;
+  }
+
+  // ————————— Lifecycle —————————
   @override
   void initState() {
     super.initState();
@@ -74,7 +99,9 @@ class _BookingFormPageState extends State<BookingFormPage> {
 
     setState(() => _isSubmitting = true);
 
-    final totalPrice = _travelers * (widget.destination['price'] ?? 0);
+    final basePrice = _parsePrice(widget.destination['price']);
+    final multiplier = _getGroupMultiplier(widget.groupSize);
+    final totalPrice = basePrice * multiplier;
 
     try {
       final docRef = await FirebaseFirestore.instance.collection('bookings').add({
@@ -85,7 +112,7 @@ class _BookingFormPageState extends State<BookingFormPage> {
         'departureDate': _departureController.text,
         'returnDate': _returnController.text,
         'specialRequests': _specialRequestsController.text,
-        'travelers': _travelers,
+        'groupSize': widget.groupSize, // ✅ always stored (default if not passed)
         'destination': widget.destination['title'],
         'destinationId': widget.destination['id'],
         'totalPrice': totalPrice,
@@ -108,18 +135,12 @@ class _BookingFormPageState extends State<BookingFormPage> {
         }),
       );
 
-      debugPrint('PayMongo response status: ${response.statusCode}');
-      debugPrint('PayMongo response body: ${response.body}');
-
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         if (data['url'] != null && mounted) {
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (context) =>
-                  PaymentWebViewPage(checkoutUrl: data['url']),
-            ),
+            MaterialPageRoute(builder: (context) => PaymentWebViewPage(checkoutUrl: data['url'])),
           );
         } else {
           throw Exception('No payment URL returned.');
@@ -128,24 +149,20 @@ class _BookingFormPageState extends State<BookingFormPage> {
         throw Exception('Failed to create checkout session');
       }
     } catch (e) {
-      print('❌ Booking error: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Booking failed: $e')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Booking failed: $e')));
       }
     }
 
-    if (mounted) {
-      setState(() => _isSubmitting = false);
-    }
+    if (mounted) setState(() => _isSubmitting = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final currency = NumberFormat.currency(locale: 'en_PH', symbol: '₱', decimalDigits: 0);
-    final pricePerHead = widget.destination['price'] ?? 0;
-    final total = _travelers * pricePerHead;
+    final basePrice = _parsePrice(widget.destination['price']);
+    final multiplier = _getGroupMultiplier(widget.groupSize);
+    final total = basePrice * multiplier;
 
     return Scaffold(
       appBar: AppBar(
@@ -159,19 +176,33 @@ class _BookingFormPageState extends State<BookingFormPage> {
           key: _formKey,
           child: ListView(
             children: [
+              // ✅ Show selected group size with fallback
+              Text(
+                "Selected Group: ${widget.groupSize}",
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+
               TextFormField(
                 controller: _nameController,
                 decoration: const InputDecoration(labelText: 'Full Name'),
                 validator: (val) => val!.isEmpty ? 'Required' : null,
               ),
               const SizedBox(height: 12),
+
               TextFormField(
                 controller: _emailController,
                 decoration: const InputDecoration(labelText: 'Email'),
                 keyboardType: TextInputType.emailAddress,
-                validator: (val) => val!.contains('@') ? null : 'Enter a valid email',
+                validator: (val) {
+                  final v = (val ?? '').trim();
+                  if (v.isEmpty) return 'Required';
+                  final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+                  return emailRegex.hasMatch(v) ? null : 'Enter a valid email';
+                },
               ),
               const SizedBox(height: 12),
+
               TextFormField(
                 controller: _phoneController,
                 decoration: const InputDecoration(labelText: 'Phone Number'),
@@ -179,12 +210,14 @@ class _BookingFormPageState extends State<BookingFormPage> {
                 validator: (val) => val!.isEmpty ? 'Required' : null,
               ),
               const SizedBox(height: 12),
+
               TextFormField(
                 controller: _addressController,
                 decoration: const InputDecoration(labelText: 'Local Address'),
                 validator: (val) => val!.isEmpty ? 'Required' : null,
               ),
               const SizedBox(height: 12),
+
               TextFormField(
                 controller: _departureController,
                 readOnly: true,
@@ -198,6 +231,7 @@ class _BookingFormPageState extends State<BookingFormPage> {
                 validator: (val) => val!.isEmpty ? 'Select a date' : null,
               ),
               const SizedBox(height: 12),
+
               TextFormField(
                 controller: _returnController,
                 readOnly: true,
@@ -210,21 +244,21 @@ class _BookingFormPageState extends State<BookingFormPage> {
                 ),
               ),
               const SizedBox(height: 12),
-              TextFormField(
-                initialValue: '1',
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Number of Travelers'),
-                onChanged: (val) => setState(() => _travelers = int.tryParse(val) ?? 1),
-              ),
-              const SizedBox(height: 12),
+
               TextFormField(
                 controller: _specialRequestsController,
                 decoration: const InputDecoration(labelText: 'Special Requests'),
                 maxLines: 3,
               ),
               const SizedBox(height: 20),
-              Text('Total Price: ${currency.format(total)}'),
+
+              // ✅ Show computed total price
+              Text(
+                'Total Price: ${currency.format(total)}',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 16),
+
               ElevatedButton(
                 onPressed: _isSubmitting ? null : _submitForm,
                 style: ElevatedButton.styleFrom(

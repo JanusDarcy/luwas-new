@@ -48,8 +48,10 @@ class _DestinationPageState extends State<DestinationPage> {
                     sliver: SliverList(
                       delegate: SliverChildListDelegate([
                         const SizedBox(height: 20),
-                        Text('Find your sweetest', style: GoogleFonts.poppins(fontSize: 20, color: Colors.grey[600])),
-                        Text('Destinations', style: GoogleFonts.poppins(fontSize: 32, fontWeight: FontWeight.bold)),
+                        Text('Find your sweetest',
+                            style: GoogleFonts.poppins(fontSize: 20, color: Colors.grey[600])),
+                        Text('Destinations',
+                            style: GoogleFonts.poppins(fontSize: 32, fontWeight: FontWeight.bold)),
                         const SizedBox(height: 20),
                         _buildCategoryTabs(),
                         const SizedBox(height: 20),
@@ -85,26 +87,13 @@ class _DestinationPageState extends State<DestinationPage> {
       pinned: false,
       backgroundColor: Colors.white,
       elevation: 0,
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios, color: Colors.black87),
-        onPressed: () => Navigator.pop(context),
-      ),
+      automaticallyImplyLeading: false, // ✅ No back arrow
+      title: Text("Destinations",
+          style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87)),
       actions: [
         Padding(
           padding: const EdgeInsets.only(right: 16.0),
-          child: Row(
-            children: [
-              Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text('Hello, Giesha Lequin!', style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w600)),
-                ],
-              ),
-              const SizedBox(width: 8),
-              const CircleAvatar(backgroundImage: AssetImage('assets/images/avatar.jpg'), radius: 24),
-            ],
-          ),
+          child: const CircleAvatar(backgroundImage: AssetImage('assets/images/avatar.jpg'), radius: 24),
         ),
       ],
     );
@@ -205,11 +194,6 @@ class _DestinationPageState extends State<DestinationPage> {
                           style: GoogleFonts.poppins(fontSize: 14, color: Colors.grey[700]),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'ID: $id', // ✅ Added for debug/view
-                      style: GoogleFonts.poppins(fontSize: 12, color: Colors.grey[500]),
                     ),
                   ],
                 ),

@@ -29,18 +29,34 @@ class _TripDetailsPageState extends State<TripDetailsPage> with SingleTickerProv
     super.dispose();
   }
 
+  // ✅ Helper to get multiplier
+  int _getGroupMultiplier(String groupSize) {
+    switch (groupSize) {
+      case 'Group of 2-3':
+        return 3;
+      case 'Group of 4-5':
+        return 5;
+      case 'Group of 6':
+        return 6;
+      default:
+        return 1;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final trip = widget.trip;
-    final formattedPrice = NumberFormat.currency(locale: 'en_PH', symbol: '₱')
-        .format(double.tryParse(trip['price'].toString()) ?? 0);
+    final basePrice = (trip['price'] is num)
+        ? (trip['price'] as num).toDouble()
+        : double.tryParse(trip['price'].toString()) ?? 0.0;
+
+    // ✅ Dynamic total price
+    final totalPrice = basePrice * _getGroupMultiplier(selectedGroupSize);
+    final formattedPrice = NumberFormat.currency(locale: 'en_PH', symbol: '₱').format(totalPrice);
 
     final List<Map<String, String>> days = List.generate(
       int.tryParse(trip['duration'].toString().split(' ')[0]) ?? 1,
-      (i) => {
-        "label": "Day ${i + 1}",
-        "date": "Day ${i + 1} Date Placeholder",
-      },
+      (i) => {"label": "Day ${i + 1}", "date": "Day ${i + 1} Date Placeholder"},
     );
 
     return Scaffold(
@@ -83,7 +99,7 @@ class _TripDetailsPageState extends State<TripDetailsPage> with SingleTickerProv
                         const SizedBox(height: 10),
                         Row(
                           children: [
-                            Icon(Icons.star, size: 18, color: Colors.amber),
+                            const Icon(Icons.star, size: 18, color: Colors.amber),
                             const SizedBox(width: 4),
                             Text(
                               "${trip['rating'] ?? '4.8'} (${trip['reviews'] ?? '0'} reviews)",
@@ -106,7 +122,7 @@ class _TripDetailsPageState extends State<TripDetailsPage> with SingleTickerProv
                         ),
                         const SizedBox(height: 16),
 
-                        // Group Size Selector
+                        // ✅ Group Size Selector
                         Text('Select Group Size', style: AppTextStyle.semiBold(fontSize: 16)),
                         const SizedBox(height: 10),
                         Wrap(
@@ -126,10 +142,11 @@ class _TripDetailsPageState extends State<TripDetailsPage> with SingleTickerProv
                               selectedColor: primaryBlue,
                               backgroundColor: primaryBlue.withOpacity(0.1),
                               onSelected: (_) {
-                                setState(() => selectedGroupSize = group);
+                                setState(() {
+                                  selectedGroupSize = group; // ✅ updates price
+                                });
                               },
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             );
                           }).toList(),
                         ),
@@ -166,7 +183,7 @@ class _TripDetailsPageState extends State<TripDetailsPage> with SingleTickerProv
             ],
           ),
 
-          // Book Now Bottom Bar
+          // ✅ Book Now Bottom Bar with dynamic price
           Positioned(
             bottom: 0,
             left: 0,
@@ -188,7 +205,10 @@ class _TripDetailsPageState extends State<TripDetailsPage> with SingleTickerProv
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => BookingFormPage(destination: trip),
+                          builder: (_) => BookingFormPage(
+                            destination: trip,
+                            groupSize: selectedGroupSize, // ✅ pass group size
+                          ),
                         ),
                       );
                     },
@@ -238,9 +258,6 @@ class _TripDetailsPageState extends State<TripDetailsPage> with SingleTickerProv
         return ListTile(
           title: Text(day['label']!, style: AppTextStyle.semiBold(fontSize: 16)),
           subtitle: Text(day['date']!, style: AppTextStyle.regular(fontSize: 13, color: Colors.grey[600])),
-          onTap: () {
-            // Optional: Add Day Planner page if needed
-          },
         );
       },
     );
