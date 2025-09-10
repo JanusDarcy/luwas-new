@@ -1,14 +1,11 @@
+import 'package:flutter/material.dart';
 import 'package:luwas_travel_app/features/auth/services/auth_service.dart';
-import 'package:luwas_travel_app/components/home_section.dart';
 import 'package:luwas_travel_app/theme/app_text_style.dart';
 import 'package:luwas_travel_app/widgets/email_text_field.dart';
 import 'package:luwas_travel_app/widgets/password_text_field.dart';
-import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:luwas_travel_app/widgets/custom_button.dart';
 import 'package:luwas_travel_app/widgets/forgot_password_dialog.dart';
-
-import '../../../../widgets/custom_button.dart';
-import '../../../../widgets/social_media.dart';
+import 'package:luwas_travel_app/components/home_section.dart';
 import 'signup_page.dart';
 
 class LogInPage extends StatefulWidget {
@@ -23,6 +20,8 @@ class _LogInPageState extends State<LogInPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final AuthService _authService = AuthService();
+
+  bool _isGoogleLoading = false;
 
   @override
   void dispose() {
@@ -42,61 +41,84 @@ class _LogInPageState extends State<LogInPage> {
             child: Form(
               key: _formKey,
               child: SingleChildScrollView(
-                // Added SingleChildScrollView
                 child: Column(
-                  // REMOVED mainAxisAlignment: MainAxisAlignment.center
-                  // REMOVED Spacers
                   children: [
-                    // You can add a SizedBox here if you want some initial top padding
-                    const SizedBox(height: 50), // Example: Add some space from the top
+                    const SizedBox(height: 50),
+                    Text("Login", style: AppTextStyle.bold(fontSize: 32)),
+                    const SizedBox(height: 30),
 
-                    Text("Log In", style: AppTextStyle.bold(fontSize: 32)),
-                    const SizedBox(
-                        height: 30), // Increased spacing for better visual separation
+                    // Email / Password
                     EmailTextField(emailController: _emailController),
-                    const SizedBox(
-                        height: 15), // Added spacing between text fields
+                    const SizedBox(height: 15),
                     PasswordTextField(
                       passwordController: _passwordController,
                       labelText: 'Password',
-                      validatorText: 'Password enter your password',
+                      validatorText: 'Please enter your password',
                     ),
+                    const SizedBox(height: 10),
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: () => showDialog(
-                          context: context,
-                          builder: (context) => const ForgotPasswordDialog(),
+                        onPressed: () {
+                          showDialog(
+                            context: context,
+                            builder: (context) => const ForgotPasswordDialog(),
+                          );
+                        },
+                        child: const Text("Forgot Password?"),
+                      ),
+                    ),
+                    const SizedBox(height: 25),
+
+                    // Email login
+                    CustomButton(title: 'Login', onPressed: _onEmailLoginPressed),
+                    const SizedBox(height: 20),
+
+                    // Divider
+                    Row(
+                      children: const [
+                        Expanded(child: Divider()),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12),
+                          child: Text("or"),
                         ),
-                        child: const Text(
-                          "Forgot Password?",
-                          style: TextStyle(color: Colors.blue),
+                        Expanded(child: Divider()),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Google Sign-In
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _isGoogleLoading ? null : _onGoogleSignInPressed,
+                        icon: Image.asset('assets/google-icon.png', height: 20, width: 20),
+                        label: _isGoogleLoading
+                            ? const SizedBox(
+                                height: 18,
+                                width: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text("Continue with Google", style: TextStyle(fontSize: 16)),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
+                          side: const BorderSide(color: Colors.grey),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 25), // Adjusted spacing
-                    CustomButton(
-                      title: 'Log In',
-                      onPressed: _onLoginPressed,
-                    ),
-                    const SizedBox(height: 30), // Adjusted spacing
-                    SocialMedia(onGooglePressed: _onGooglePressed),
-                    const SizedBox(height: 30), // Adjusted spacing
+
+                    const SizedBox(height: 30),
+
+                    // Go to signup
                     GestureDetector(
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                              builder: (context) => const SignUpPage()),
-                        );
-                      },
+                      onTap: _onRegisterTap,
                       child: Text(
-                        "Don't have an account? Sign Up", // Clarified text
+                        "Don't have an account? Sign Up",
                         style: AppTextStyle.bold(fontSize: 18),
                       ),
                     ),
-                    // You can add a SizedBox here if you want some bottom padding,
-                    // or let the SingleChildScrollView handle the extent.
-                    const SizedBox(height: 50), // Example: Add some space at the bottom
+                    const SizedBox(height: 50),
                   ],
                 ),
               ),
@@ -107,12 +129,10 @@ class _LogInPageState extends State<LogInPage> {
     );
   }
 
-  // ... (rest of your _LogInPageState code remains the same)
-  Future<void> _onLoginPressed() async {
+  Future<void> _onEmailLoginPressed() async {
     if (_formKey.currentState!.validate()) {
-      _formKey.currentState!.save();
-      final email = _emailController.text;
-      final password = _passwordController.text;
+      final email = _emailController.text.trim();
+      final password = _passwordController.text.trim();
 
       final result = await _authService.logInWithEmailAndPassword(
         email: email,
@@ -123,24 +143,13 @@ class _LogInPageState extends State<LogInPage> {
         (failure) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
+              content: Text(failure.message),
               backgroundColor: Colors.red,
-              duration: const Duration(seconds: 1),
-              content: Text(
-                failure.message,
-                style: AppTextStyle.regular(fontSize: 18),
-              ),
+              duration: const Duration(seconds: 2),
             ),
           );
         },
         (user) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              backgroundColor: Colors.green,
-              duration: Duration(seconds: 1),
-              content: Text('User logged in successfully'),
-            ),
-          );
-
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(builder: (context) => const HomeSection()),
           );
@@ -149,37 +158,34 @@ class _LogInPageState extends State<LogInPage> {
     }
   }
 
-  Future<void> _onGooglePressed() async {
-    final result = await _authService.signInWithGoogle();
+  Future<void> _onGoogleSignInPressed() async {
+    setState(() => _isGoogleLoading = true);
+    final result = await _authService.signInWithGoogle(); // ✅ correct method name
+    setState(() => _isGoogleLoading = false);
 
     result.fold(
       (failure) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
+            content: Text(failure.message),
             backgroundColor: Colors.red,
-            duration: const Duration(seconds: 1),
-            content: Text(
-              failure.message,
-              style: AppTextStyle.regular(fontSize: 18),
-            ),
+            duration: const Duration(seconds: 2),
           ),
         );
       },
       (user) {
-        if (user == null) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            backgroundColor: Colors.green,
-            duration: Duration(seconds: 1),
-            content: Text('User logged in successfully'),
-          ),
-        );
-
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (context) => const HomeSection()),
-        );
+        if (user != null) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (context) => const HomeSection()),
+          );
+        }
       },
+    );
+  }
+
+  void _onRegisterTap() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (context) => const SignUpPage()),
     );
   }
 }

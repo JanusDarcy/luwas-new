@@ -1,4 +1,4 @@
-platform :ios, '14.0'   
+platform :ios, '14.0'
 
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
 
@@ -19,12 +19,18 @@ def flutter_root
 end
 
 require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelper'), flutter_root)
+
 flutter_ios_podfile_setup
 
 target 'Runner' do
-  use_frameworks!                # this is enough to get Flutter.framework as a real framework
+  use_frameworks!
+  use_modular_headers!  # ✅ Ensures compatibility with Swift plugins
 
-  flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+  flutter_install_all_ios_pods(File.dirname(File.realpath(__FILE__)))
+
+  # ✅ Add explicit dependencies
+  pod 'Firebase/Auth'
+  pod 'GoogleSignIn'
 
   target 'RunnerTests' do
     inherit! :search_paths
@@ -36,7 +42,7 @@ post_install do |installer|
     flutter_additional_ios_build_settings(target)
 
     target.build_configurations.each do |config|
-      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '13.0'
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '14.0'
     end
   end
 end

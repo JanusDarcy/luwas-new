@@ -1,43 +1,26 @@
 {
   "project_info": {
-    "project_number": "313947281938",
-    "project_id": "luwas-49aec",
-    "storage_bucket": "luwas-49aec.firebasestorage.app"
+    "project_number": "1030258873457",
+    "project_id": "luwas-966e2",
+    "storage_bucket": "luwas-966e2.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:313947281938:android:762190413337d681b396cb",
+        "mobilesdk_app_id": "1:1030258873457:android:10073b469567fbf09d77d0",
         "android_client_info": {
           "package_name": "com.example.email_password_login"
         }
       },
-      "oauth_client": [
-        {
-          "client_id": "313947281938-dcd4r96n6fd5o05c0q9meit2oo3ikbc7.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
+      "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDe74ZkwMmK4uIzxTs1PoXobw312YISWWw"
+          "current_key": "AIzaSyC_TmkrFbKp_iDTD-50aD_sZp_tgUbErBo"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "313947281938-dcd4r96n6fd5o05c0q9meit2oo3ikbc7.apps.googleusercontent.com",
-              "client_type": 3
-            },
-            {
-              "client_id": "313947281938-c04pmlbor8dc4th9omm97uk44f397aai.apps.googleusercontent.com",
-              "client_type": 2,
-              "ios_info": {
-                "bundle_id": "com.example.emailPasswordLoginProviders"
-              }
-            }
-          ]
+          "other_platform_oauth_client": []
         }
       }
     }

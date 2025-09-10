@@ -61,7 +61,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
             FadeTransition(
               opacity: _fadeAnimation,
               child: Text(
-                'LUWAS',
+                'MDCC',
                 style: TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.bold,

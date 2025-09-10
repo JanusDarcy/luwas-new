@@ -22,40 +22,66 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+
+	<!-- ✅ Google Sign-In reversed client ID -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>Google Sign-In</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>com.googleusercontent.apps.313947281938-ci2fd6ee0og8al55b46ljud2tsvvf4qq</string>
+				<string>com.googleusercontent.apps.1030258873457-70l5esgb78vhna4vd8bllm37sn02hk6a</string>
 			</array>
 		</dict>
 	</array>
+
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>google</string>
+	</array>
+
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+
+	<!-- If you set this to false, you must initialize Firebase in Dart (you already do). -->
 	<key>FirebaseAppDelegateProxyEnabled</key>
 	<true/>
-	<key>GIDClientID</key>
-	<string>313947281938-u72if6ur2dfrqo66ai0ao405fku61m3r.apps.googleusercontent.com</string>
+
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+
+	<!-- ATS: allowed for dev; prefer HTTPS for prod -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+
+	<!-- 📷 Photos/Camera descriptions for image_picker -->
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>We use your photo to update your profile picture.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>We use the camera to take your profile picture.</string>
+
+	<!-- (Optional) Silence local-network debug warnings -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Used for local debugging and development tooling.</string>
+
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Needed for accurate travel route visualization.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>This app requires access to your location to show maps and your trip history.</string>
+
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
+
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

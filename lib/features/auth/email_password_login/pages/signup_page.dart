@@ -4,9 +4,9 @@ import 'package:luwas_travel_app/theme/app_text_style.dart';
 import 'package:luwas_travel_app/widgets/email_text_field.dart';
 import 'package:luwas_travel_app/widgets/password_text_field.dart';
 import 'package:luwas_travel_app/widgets/custom_button.dart';
-import 'package:luwas_travel_app/widgets/social_media.dart';
 import 'package:luwas_travel_app/widgets/forgot_password_dialog.dart';
-import '../../../home/home_page.dart'; // Assuming this is your actual home page after signup
+import 'package:luwas_travel_app/components/home_section.dart';
+import 'package:luwas_travel_app/features/auth/models/failure.dart';
 
 class SignUpPage extends StatefulWidget {
   const SignUpPage({super.key});
@@ -17,15 +17,29 @@ class SignUpPage extends StatefulWidget {
 
 class _SignUpPageState extends State<SignUpPage> {
   final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
   final AuthService _authService = AuthService();
+
+  bool _saving = false;
+  bool _googleSaving = false;
+  bool _obscureConfirm = true;
 
   @override
   void dispose() {
+    _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _confirmController.dispose();
     super.dispose();
+  }
+
+  void _toast(String msg, {Color? color}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), backgroundColor: color ?? Colors.red),
+    );
   }
 
   @override
@@ -39,24 +53,58 @@ class _SignUpPageState extends State<SignUpPage> {
             child: Form(
               key: _formKey,
               child: SingleChildScrollView(
-                // Added SingleChildScrollView
                 child: Column(
-                  // REMOVED mainAxisAlignment: MainAxisAlignment.center
-                  // REMOVED Spacers
                   children: [
-                    const SizedBox(height: 50), // Example: Add some space from the top
-
+                    const SizedBox(height: 50),
                     Text("Sign Up", style: AppTextStyle.bold(fontSize: 32)),
-                    const SizedBox(height: 30), // Increased spacing
+                    const SizedBox(height: 30),
+
+                    TextFormField(
+                      controller: _nameController,
+                      decoration: const InputDecoration(labelText: 'Name'),
+                      validator: (v) {
+                        final t = v?.trim() ?? '';
+                        if (t.isEmpty) return 'Please enter your name';
+                        if (t.length < 2) return 'Name is too short';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 15),
+
                     EmailTextField(emailController: _emailController),
-                    const SizedBox(
-                        height: 15), // Added spacing between text fields
+                    const SizedBox(height: 15),
+
                     PasswordTextField(
                       passwordController: _passwordController,
                       labelText: 'Password',
-                      validatorText: 'Password enter your password',
+                      validatorText: 'Please enter your password',
                     ),
-                    const SizedBox(height: 10), // Maintained this small gap
+                    const SizedBox(height: 15),
+
+                    TextFormField(
+                      controller: _confirmController,
+                      obscureText: _obscureConfirm,
+                      decoration: InputDecoration(
+                        labelText: 'Confirm Password',
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscureConfirm ? Icons.visibility_off : Icons.visibility,
+                          ),
+                          onPressed: () => setState(() {
+                            _obscureConfirm = !_obscureConfirm;
+                          }),
+                        ),
+                      ),
+                      validator: (v) {
+                        if ((v ?? '').isEmpty) return 'Please confirm your password';
+                        if (v != _passwordController.text) {
+                          return 'Passwords do not match';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 10),
+
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
@@ -66,28 +114,55 @@ class _SignUpPageState extends State<SignUpPage> {
                             builder: (context) => const ForgotPasswordDialog(),
                           );
                         },
-                        child: const Text(
-                          "Forgot Password?",
-                          style: TextStyle(color: Colors.blue),
-                        ),
+                        child: const Text("Forgot Password?"),
                       ),
                     ),
-                    const SizedBox(height: 25), // Adjusted spacing
+                    const SizedBox(height: 20),
+
                     CustomButton(
-                      title: 'Sign Up',
-                      onPressed: _onSignUpPressed,
+                      title: _saving ? 'Creating account…' : 'Sign Up',
+                      onPressed: _saving ? null : _onSignUpPressed,
                     ),
-                    const SizedBox(height: 30), // Adjusted spacing
-                    SocialMedia(onGooglePressed: _onGooglePressed),
-                    const SizedBox(height: 30), // Adjusted spacing
+
+                    const SizedBox(height: 24),
+                    Row(
+                      children: const [
+                        Expanded(child: Divider()),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 8.0),
+                          child: Text('or'),
+                        ),
+                        Expanded(child: Divider()),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+
+                    OutlinedButton.icon(
+                      onPressed: _googleSaving ? null : _onGoogleSignUpPressed,
+                      icon: _googleSaving
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Image.asset('assets/google-icon.png', height: 20),
+                      label: Text(
+                        _googleSaving ? 'Connecting…' : 'Sign up with Google',
+                        style: AppTextStyle.bold(fontSize: 16),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(50),
+                      ),
+                    ),
+
+                    const SizedBox(height: 30),
                     GestureDetector(
-                      onTap: _onLogInPressed,
+                      onTap: () => Navigator.of(context).pop(),
                       child: Text(
                         "Already have an account? Log In",
                         style: AppTextStyle.bold(fontSize: 18),
                       ),
                     ),
-                    const SizedBox(height: 50), // Example: Add some space at the bottom
+                    const SizedBox(height: 50),
                   ],
                 ),
               ),
@@ -98,80 +173,53 @@ class _SignUpPageState extends State<SignUpPage> {
     );
   }
 
-  // ... (rest of your _SignUpPageState code remains the same)
   Future<void> _onSignUpPressed() async {
-    if (_formKey.currentState!.validate()) {
-      final email = _emailController.text;
-      final password = _passwordController.text;
+    if (!_formKey.currentState!.validate()) return;
 
-      final result = await _authService.signUpWithEmailAndPassword(
-        email: email,
-        password: password,
+    setState(() => _saving = true);
+    try {
+      final res = await _authService.signUpWithEmailAndPassword(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        name: _nameController.text.trim(),
       );
 
-      result.fold(
-        (failure) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              backgroundColor: Colors.red,
-              duration: const Duration(seconds: 1),
-              content: Text(
-                failure.message,
-                style: AppTextStyle.regular(fontSize: 18),
-              ),
-            ),
-          );
-        },
-        (user) {
-          Navigator.of(context).pop();
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              backgroundColor: Colors.green,
-              duration: Duration(seconds: 1),
-              content: Text('User signed up successfully'),
-            ),
-          );
-        },
+      if (!mounted) return;
+      res.fold(
+        (Failure f) => _toast(f.message),
+        (_) => Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const HomeSection()),
+        ),
       );
+    } catch (e) {
+      if (!mounted) return;
+      _toast('Something went wrong. Please try again.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
-  Future<void> _onGooglePressed() async {
-    final result = await _authService.signInWithGoogle();
-
-    result.fold(
-      (failure) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 1),
-            content: Text(
-              failure.message,
-              style: AppTextStyle.regular(fontSize: 18),
-            ),
-          ),
-        );
-      },
-      (user) {
-        if (user == null) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            backgroundColor: Colors.green,
-            duration: Duration(seconds: 1),
-            content: Text('User logged in successfully'),
-          ),
-        );
-
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (context) => const HomePage()),
-        );
-      },
-    );
-  }
-
-  void _onLogInPressed() {
-    Navigator.of(context).pop();
+  Future<void> _onGoogleSignUpPressed() async {
+    setState(() => _googleSaving = true);
+    try {
+      final res = await _authService.signInWithGoogle();
+      if (!mounted) return;
+      res.fold(
+        (Failure f) {
+          final msg = (f.code == 'account-exists-with-different-credential')
+              ? 'This email already has a password account. Log in, then link Google in Profile.'
+              : f.message;
+          _toast(msg);
+        },
+        (user) {
+          if (user == null) return; // user canceled
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const HomeSection()),
+          );
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _googleSaving = false);
+    }
   }
 }

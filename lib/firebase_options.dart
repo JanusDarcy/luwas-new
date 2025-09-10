@@ -41,51 +41,49 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyAajUJSyvCBbd5tpdfrYLqqIduLRWhf2WY',
-    appId: '1:313947281938:web:37e47a50f4c6f9a1b396cb',
-    messagingSenderId: '313947281938',
-    projectId: 'luwas-49aec',
-    authDomain: 'luwas-49aec.firebaseapp.com',
-    storageBucket: 'luwas-49aec.firebasestorage.app',
-    measurementId: 'G-PJHPV0B5WX',
+    apiKey: 'AIzaSyAUEbZmesvFJu8qe4Yy2isHe-0_HS1Yi9s',
+    appId: '1:1030258873457:web:4d489e4a65048a829d77d0',
+    messagingSenderId: '1030258873457',
+    projectId: 'luwas-966e2',
+    authDomain: 'luwas-966e2.firebaseapp.com',
+    storageBucket: 'luwas-966e2.firebasestorage.app',
+    measurementId: 'G-MTE0777XK0',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyASZ0P3H3JOdOjSrh10LBG5D-GGxdcZjbw',
-    appId: '1:313947281938:ios:79144b818cc57246b396cb',
-    messagingSenderId: '313947281938',
-    projectId: 'luwas-49aec',
-    storageBucket: 'luwas-49aec.firebasestorage.app',
-    iosClientId: '313947281938-462li3soike9lbd5nmle1n9ese9n2r37.apps.googleusercontent.com',
+    apiKey: 'AIzaSyCPGYt0Erf6jEZb7pNI7T_WkHRFBkYJuLE',
+    appId: '1:1030258873457:ios:9e15225b0c105de09d77d0',
+    messagingSenderId: '1030258873457',
+    projectId: 'luwas-966e2',
+    storageBucket: 'luwas-966e2.firebasestorage.app',
     iosBundleId: 'com.example.emailPasswordLogin',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyASZ0P3H3JOdOjSrh10LBG5D-GGxdcZjbw',
-    appId: '1:313947281938:ios:a1d5e90e3e7905e4b396cb',
-    messagingSenderId: '313947281938',
-    projectId: 'luwas-49aec',
-    storageBucket: 'luwas-49aec.firebasestorage.app',
-    iosClientId: '313947281938-u72if6ur2dfrqo66ai0ao405fku61m3r.apps.googleusercontent.com',
-    iosBundleId: 'com.example.emailpasswordlogin',
+    apiKey: 'AIzaSyCPGYt0Erf6jEZb7pNI7T_WkHRFBkYJuLE',
+    appId: '1:1030258873457:ios:90c6af50ff0726a49d77d0',
+    messagingSenderId: '1030258873457',
+    projectId: 'luwas-966e2',
+    storageBucket: 'luwas-966e2.firebasestorage.app',
+    iosBundleId: 'com.luwas.travelapp',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDe74ZkwMmK4uIzxTs1PoXobw312YISWWw',
-    appId: '1:313947281938:android:762190413337d681b396cb',
-    messagingSenderId: '313947281938',
-    projectId: 'luwas-49aec',
-    storageBucket: 'luwas-49aec.firebasestorage.app',
+    apiKey: 'AIzaSyC_TmkrFbKp_iDTD-50aD_sZp_tgUbErBo',
+    appId: '1:1030258873457:android:10073b469567fbf09d77d0',
+    messagingSenderId: '1030258873457',
+    projectId: 'luwas-966e2',
+    storageBucket: 'luwas-966e2.firebasestorage.app',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyAajUJSyvCBbd5tpdfrYLqqIduLRWhf2WY',
-    appId: '1:313947281938:web:0a6ff9cfa96f616eb396cb',
-    messagingSenderId: '313947281938',
-    projectId: 'luwas-49aec',
-    authDomain: 'luwas-49aec.firebaseapp.com',
-    storageBucket: 'luwas-49aec.firebasestorage.app',
-    measurementId: 'G-74PEWBQC5K',
+    apiKey: 'AIzaSyAUEbZmesvFJu8qe4Yy2isHe-0_HS1Yi9s',
+    appId: '1:1030258873457:web:3b471adcef0e08029d77d0',
+    messagingSenderId: '1030258873457',
+    projectId: 'luwas-966e2',
+    authDomain: 'luwas-966e2.firebaseapp.com',
+    storageBucket: 'luwas-966e2.firebasestorage.app',
+    measurementId: 'G-N4DPJNE1CK',
   );
 
 }

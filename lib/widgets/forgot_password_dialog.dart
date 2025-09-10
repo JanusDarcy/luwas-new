@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:luwas_travel_app/theme/app_text_style.dart'; // Ensure this import is correct if used
+import 'package:luwas_travel_app/theme/app_text_style.dart';
 import 'package:luwas_travel_app/features/auth/services/auth_service.dart';
-
 
 class ForgotPasswordDialog extends StatefulWidget {
   const ForgotPasswordDialog({super.key});
@@ -13,37 +12,11 @@ class ForgotPasswordDialog extends StatefulWidget {
 class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
   final TextEditingController _emailController = TextEditingController();
   final AuthService _authService = AuthService();
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text("Reset Password"),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text("Enter your email to receive password reset instructions."),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _emailController,
-            decoration: const InputDecoration(labelText: 'Email'),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text("Cancel"),
-        ),
-        ElevatedButton(
-          onPressed: _onResetPressed,
-          child: const Text("Reset"),
-        ),
-      ],
-    );
-  }
+  bool _isLoading = false;
 
   Future<void> _onResetPressed() async {
     final email = _emailController.text.trim();
+
     if (email.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -54,8 +27,10 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
       return;
     }
 
-    // FIXED CALL
-    final result = await _authService.resetPassword(email); // Removed 'email:'
+    setState(() => _isLoading = true);
+
+    final result = await _authService.resetPassword(email);
+    setState(() => _isLoading = false);
 
     result.fold(
       (failure) {
@@ -69,12 +44,50 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
       (_) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Password reset email sent."),
+          SnackBar(
+            content: Text("Password reset email sent to $email."),
             backgroundColor: Colors.green,
           ),
         );
       },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text("Reset Password"),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text("Enter your email to receive password reset instructions."),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _emailController,
+            decoration: const InputDecoration(
+              labelText: 'Email',
+              border: OutlineInputBorder(),
+            ),
+            keyboardType: TextInputType.emailAddress,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text("Cancel"),
+        ),
+        ElevatedButton(
+          onPressed: _isLoading ? null : _onResetPressed,
+          child: _isLoading
+              ? const SizedBox(
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                )
+              : const Text("Reset"),
+        ),
+      ],
     );
   }
 

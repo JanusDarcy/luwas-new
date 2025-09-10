@@ -1,7 +1,12 @@
+import 'dart:io';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:firebase_auth/firebase_auth.dart'; // Import Firebase Auth
-import 'package:luwas_travel_app/features/auth/email_password_login/pages/login_page.dart'; // Import your login page
+import 'package:image_picker/image_picker.dart';
+
+import 'package:luwas_travel_app/main.dart'; // for firebaseApp
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -11,254 +16,299 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  // Controllers for editable text fields
-  final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _emailController = TextEditingController();
-  final TextEditingController _phoneController = TextEditingController();
-  final TextEditingController _addressController = TextEditingController();
+  // Use the same named Firebase app everywhere
+  late final FirebaseAuth _auth = FirebaseAuth.instanceFor(app: firebaseApp);
+  late final FirebaseFirestore _db = FirebaseFirestore.instanceFor(app: firebaseApp);
+  late final FirebaseStorage _storage = FirebaseStorage.instanceFor(app: firebaseApp);
 
-  bool _isEditing = false; // To toggle edit mode
+  final _nameC = TextEditingController();
+  final _emailC = TextEditingController();
+  final _phoneC = TextEditingController();
+  final _bioC = TextEditingController();
 
-  @override
-  void initState() {
-    super.initState();
-    _loadUserProfile(); // Load initial user data
-  }
+  bool _editing = false;
+  bool _saving = false;
+  bool _picking = false;
+
+  String? _photoUrl; // current photo from Firestore
+  XFile? _picked;    // local selection
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    _phoneController.dispose();
-    _addressController.dispose();
+    _nameC.dispose();
+    _emailC.dispose();
+    _phoneC.dispose();
+    _bioC.dispose();
     super.dispose();
   }
 
-  // Placeholder for loading user data (e.g., from Firebase Auth or a database)
-  void _loadUserProfile() {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      _nameController.text = user.displayName ?? "User Name";
-      _emailController.text = user.email ?? "user@example.com";
-      // For phone and address, you'd typically fetch from a database (Firestore/Realtime DB)
-      // For now, use dummy data or leave empty if not available from FirebaseAuth
-      _phoneController.text = "09123456789"; // Dummy phone number
-      _addressController.text = "123 Main St, Anytown, PH"; // Dummy address
-    } else {
-      _nameController.text = "Guest User";
-      _emailController.text = "guest@example.com";
-      _phoneController.text = "";
-      _addressController.text = "";
-    }
-  }
-
-  // Placeholder for saving user data
-  void _saveUserProfile() async {
-    // In a real app, you would save these to Firebase Firestore or another backend
-    // For example:
-    // await FirebaseFirestore.instance.collection('users').doc(FirebaseAuth.instance.currentUser?.uid).update({
-    //   'name': _nameController.text,
-    //   'phone': _phoneController.text,
-    //   'address': _addressController.text,
-    // });
-
-    // Update Firebase Auth display name if changed
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null && user.displayName != _nameController.text) {
-      await user.updateDisplayName(_nameController.text);
-    }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Profile updated successfully!')),
-    );
-    setState(() {
-      _isEditing = false; // Exit edit mode after saving
-    });
-  }
-
-  Future<void> _signOut() async {
+  Future<void> _pickImage() async {
+    if (!_editing || _picking) return;
+    _picking = true;
     try {
-      await FirebaseAuth.instance.signOut();
-      // Navigate back to the login page and remove all previous routes
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        '/login', // Your login page route
-        (Route<dynamic> route) => false, // Remove all routes from the stack
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
       );
+      if (!mounted) return;
+      if (file == null) {
+        // user cancelled
+        return;
+      }
+      setState(() => _picked = file);
     } catch (e) {
-      print("Error signing out: $e"); // For debugging
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error signing out: ${e.toString()}')),
+        SnackBar(content: Text('Could not open photo picker: $e')),
       );
+    } finally {
+      _picking = false;
     }
   }
 
-  Widget _buildInfoField(String label, TextEditingController controller, {bool isEmail = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: GoogleFonts.poppins(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: Colors.grey[600],
-            ),
-          ),
-          const SizedBox(height: 4),
-          _isEditing
-              ? TextField(
-                  controller: controller,
-                  readOnly: isEmail, // Email usually isn't editable directly here
-                  keyboardType: isEmail ? TextInputType.emailAddress : TextInputType.text,
-                  decoration: InputDecoration(
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.blueAccent),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.blueAccent, width: 2),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  ),
-                  style: GoogleFonts.poppins(fontSize: 16, color: Colors.black87),
-                )
-              : Text(
-                  controller.text.isEmpty ? "N/A" : controller.text,
-                  style: GoogleFonts.poppins(fontSize: 16, color: Colors.black87),
-                ),
-          const SizedBox(height: 8),
-          const Divider(height: 1),
+  Future<String> _uploadAvatar(String uid, XFile file) async {
+    final ref = _storage.ref('users/$uid/profile.jpg');
+    await ref.putFile(File(file.path), SettableMetadata(contentType: 'image/jpeg'));
+    return await ref.getDownloadURL();
+  }
+
+  Future<void> _save(String uid) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+
+    try {
+      String? newPhotoUrl = _photoUrl;
+
+      if (_picked != null) {
+        newPhotoUrl = await _uploadAvatar(uid, _picked!);
+      }
+
+      final docRef = _db.collection('users').doc(uid);
+      await docRef.set({
+        'name': _nameC.text.trim(),
+        'email': _emailC.text.trim(),
+        'phone': _phoneC.text.trim(),
+        'bio': _bioC.text.trim(),
+        if (newPhotoUrl != null) 'photoUrl': newPhotoUrl,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true)); // <-- merge; keeps uid immutable per your rules
+
+      // Optional: sync FirebaseAuth profile
+      await _auth.currentUser?.updateDisplayName(_nameC.text.trim());
+      if (newPhotoUrl != null) {
+        await _auth.currentUser?.updatePhotoURL(newPhotoUrl);
+      }
+
+      setState(() {
+        _editing = false;
+        _picked = null;
+        _photoUrl = newPhotoUrl;
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Profile updated')),
+        );
+      }
+    } on FirebaseException catch (e) {
+      if (!mounted) return;
+      final msg = e.message ?? e.code;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Save failed: $msg')),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _confirmAndSignOut() async {
+    if (_saving || _picking) return; // avoid weird states during operations
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Sign out'),
+        content: const Text('Are you sure you want to sign out?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sign out')),
         ],
       ),
     );
+    if (ok != true) return;
+
+    try {
+      await _auth.signOut();
+      if (!mounted) return;
+      // Navigate to login and clear back stack
+      Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to sign out: $e')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final user = _auth.currentUser;
+    if (user == null) {
+      // If somehow here while signed out, kick to login
+      Future.microtask(() {
+        if (mounted) {
+          Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+        }
+      });
+      return const Scaffold(body: SizedBox.shrink());
+    }
+
+    final uid = user.uid;
+    final docRef = _db.collection('users').doc(uid);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FB), // Consistent background
       appBar: AppBar(
-        title: Text(
-          'Profile',
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            color: const Color(0xFF0C356A),
-          ),
-        ),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
+        leading: Navigator.canPop(context)
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => Navigator.pop(context),
+              )
+            : null,
+        title: const Text('My Profile'),
         actions: [
-          IconButton(
-            icon: Icon(
-              _isEditing ? Icons.save : Icons.edit,
-              color: const Color(0xFF0C356A),
+          // Edit / Save
+          if (!_editing)
+            IconButton(
+              icon: const Icon(Icons.edit),
+              tooltip: 'Edit',
+              onPressed: () => setState(() => _editing = true),
             ),
-            onPressed: () {
-              if (_isEditing) {
-                _saveUserProfile(); // Save changes
-              }
-              setState(() {
-                _isEditing = !_isEditing; // Toggle edit mode
-              });
+          if (_editing)
+            IconButton(
+              tooltip: 'Save',
+              icon: _saving
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.check),
+              onPressed: _saving ? null : () => _save(uid),
+            ),
+          // Overflow menu with Sign out
+          PopupMenuButton<String>(
+            onSelected: (v) {
+              if (v == 'signout') _confirmAndSignOut();
             },
+            itemBuilder: (context) => const [
+              PopupMenuItem<String>(
+                value: 'signout',
+                child: Text('Sign out'),
+              ),
+            ],
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // User Avatar
-            CircleAvatar(
-              radius: 60,
-              backgroundImage: const AssetImage('assets/images/avatar.jpg'), // Use your avatar image
-              backgroundColor: Colors.grey[200],
-              child: _isEditing
-                  ? Positioned(
-                      bottom: 0,
-                      right: 0,
-                      child: GestureDetector(
-                        onTap: () {
-                          // Handle image selection (e.g., using image_picker package)
-                          print('Change profile picture');
-                        },
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.blueAccent,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 2),
-                          ),
-                          padding: const EdgeInsets.all(8),
-                          child: const Icon(Icons.camera_alt, color: Colors.white, size: 20),
-                        ),
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: docRef.snapshots(),
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snap.hasError) {
+            return Center(child: Text('Error: ${snap.error}'));
+          }
+
+          final data = snap.data?.data() ?? {};
+
+          // Sync controllers when not editing (don’t overwrite while typing)
+          _photoUrl ??= data['photoUrl'] as String?;
+          if (!_editing) {
+            _nameC.text = (data['name'] ?? user.displayName ?? '') as String;
+            _emailC.text = (data['email'] ?? user.email ?? '') as String;
+            _phoneC.text = (data['phone'] ?? '') as String;
+            _bioC.text = (data['bio'] ?? '') as String;
+          }
+
+          final avatarWidget = _picked != null
+              ? Image.file(File(_picked!.path), fit: BoxFit.cover)
+              : (_photoUrl != null && _photoUrl!.isNotEmpty)
+                  ? Image.network(_photoUrl!, fit: BoxFit.cover)
+                  : const Icon(Icons.person, size: 64);
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                GestureDetector(
+                  onTap: _editing ? _pickImage : null,
+                  child: CircleAvatar(
+                    radius: 48,
+                    backgroundColor: const Color(0xFFE6EEF6),
+                    child: ClipOval(
+                      child: SizedBox(
+                        width: 96,
+                        height: 96,
+                        child: Center(child: avatarWidget),
                       ),
-                    )
-                  : null,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              _nameController.text.isEmpty ? "User Name" : _nameController.text,
-              style: GoogleFonts.poppins(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: const Color(0xFF0C356A),
-              ),
-            ),
-            Text(
-              _emailController.text,
-              style: GoogleFonts.poppins(
-                fontSize: 16,
-                color: Colors.grey[700],
-              ),
-            ),
-            const SizedBox(height: 32),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextButton(
+                  onPressed: _editing ? _pickImage : null,
+                  child: const Text('Change Photo'),
+                ),
+                const SizedBox(height: 16),
 
-            // Contact Information
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Contact Information',
-                style: GoogleFonts.poppins(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF0C356A),
+                TextField(
+                  controller: _nameC,
+                  enabled: _editing,
+                  decoration: const InputDecoration(labelText: 'Full name'),
+                  textInputAction: TextInputAction.next,
                 ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            _buildInfoField('Full Name', _nameController),
-            _buildInfoField('Email', _emailController, isEmail: true), // Email usually not editable here
-            _buildInfoField('Phone Number', _phoneController),
-            _buildInfoField('Address', _addressController),
-            const SizedBox(height: 32),
+                const SizedBox(height: 12),
 
-            // Sign Out Button
-            ElevatedButton(
-              onPressed: _signOut,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color.fromARGB(255, 27, 93, 225), // Accent color for sign out
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                TextField(
+                  controller: _emailC,
+                  enabled: false, // keep email read-only in UI
+                  decoration: const InputDecoration(labelText: 'Email'),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 15),
-              ),
-              child: Text(
-                'Sign Out',
-                style: GoogleFonts.poppins(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
+                const SizedBox(height: 12),
+
+                TextField(
+                  controller: _phoneC,
+                  enabled: _editing,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Phone'),
+                  textInputAction: TextInputAction.next,
                 ),
-              ),
+                const SizedBox(height: 12),
+
+                TextField(
+                  controller: _bioC,
+                  enabled: _editing,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(labelText: 'Bio'),
+                ),
+                const SizedBox(height: 24),
+
+                if (_editing)
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _saving ? null : () => _save(uid),
+                      child: _saving
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Save changes'),
+                    ),
+                  ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

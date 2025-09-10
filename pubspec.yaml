@@ -1,35 +1,58 @@
-name: luwas_travel_app 
+name: luwas_travel_app
 description: "A new Flutter project."
 publish_to: 'none'
 
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.3.4 <4.0.0'
+  sdk: '^3.7.0'   # <-- updated
 
 dependencies:
   flutter:
     sdk: flutter
+
+  # Firebase core + services
+  firebase_core: ^3.8.0
+  firebase_auth: ^5.3.3
+  cloud_firestore: ^5.4.0
+  firebase_storage: ^12.1.0
+  firebase_app_check: ^0.3.2+6
+
+  # Auth & utilities
+  google_sign_in: ^7.1.1
+  email_validator: ^2.1.17
+  either_dart: ^1.0.0
+
+  # Image Picker (more stable on iOS 17/18)
+  image_picker: ^1.2.0
+
+  # UI / Design
   lottie: ^2.7.0
   flutter_map: ^6.1.0
   latlong2: ^0.9.0
   cupertino_icons: ^1.0.6
-  email_validator: ^2.1.17
-  either_dart: ^1.0.0
-  firebase_core: ^3.8.0
-  firebase_auth: ^5.3.3
-  google_sign_in: ^6.2.2
   google_fonts: ^6.1.0
   intl: ^0.19.0
 
+  # Payment & External Launch
+  webview_flutter: ^4.2.2
+  url_launcher: ^6.2.6
+  http: ^1.1.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0
+  flutter_launcher_icons: ^0.13.1
+
+flutter_launcher_icons:
+  ios: true
+  image_path: "assets/images/luwas_logo.png"
+  remove_alpha_ios: true
 
 flutter:
   uses-material-design: true
+
   assets:
     - assets/planeloader.json
     - assets/images/common/
@@ -50,6 +73,9 @@ flutter:
     - assets/images/elnido.jpg
     - assets/images/batanes.webp
     - assets/images/sagada.webp
+    - assets/images/luwas_logo.png
+    - assets/google-icon.png
+
   fonts:
     - family: Montserrat
       fonts:

@@ -1,12 +1,16 @@
-import 'package:flutter/material.dart';
+// ✅ Updated chat_support_page.dart integrated with Firebase Firestore
 
-// Define a simple class for chat messages to manage different types of content
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:luwas_travel_app/theme/app_text_style.dart'; // NEW: Import AppTextStyle for consistent fonts
+
 class ChatMessage {
   final String text;
-  final bool isUser; // true for user, false for executive
-  final List<String>? options; // For executive messages that offer choices
-  final bool isDateSeparator; // To mark date messages like "June 13, 2022"
-  final bool isStatusMessage; // For messages with a distinct style (e.g., confirmation)
+  final bool isUser;
+  final List<String>? options; // For admin-provided quick reply options
+  final bool isDateSeparator; // Not directly used in UI, handled via logic
+  final bool isStatusMessage; // Not directly used in UI, handled via logic
 
   ChatMessage({
     this.text = '',
@@ -26,31 +30,79 @@ class ChatSupportPage extends StatefulWidget {
 
 class _ChatSupportPageState extends State<ChatSupportPage> {
   final TextEditingController _messageController = TextEditingController();
-  final List<ChatMessage> _messages = []; // List to hold all chat messages
-  final ScrollController _scrollController = ScrollController(); // Controller for scrolling chat
+  final ScrollController _scrollController = ScrollController();
+  late final String userId;
 
   @override
   void initState() {
     super.initState();
-    // Initialize chat with initial executive messages and options for travel issues
-    _messages.add(ChatMessage(text: "You're currently talking with our executive", isUser: false));
-    _messages.add(ChatMessage(text: "May 28, 2025", isUser: false, isDateSeparator: true)); // Updated date
-    _messages.add(ChatMessage(
-      text: "Hello! How can I assist you with your travel today?",
-      isUser: false,
-      options: [
-        "Flight Delay/Cancellation",
-        "Lost Luggage",
-        "Booking Modification",
-        "Emergency Assistance",
-        "Other Issue"
-      ],
-    ));
+    final user = FirebaseAuth.instance.currentUser;
+    userId = user?.uid ?? 'guest';
+  }
 
-    // Listen for changes in messages to scroll to the bottom
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+  void _sendMessage() async {
+    if (_messageController.text.trim().isEmpty) return;
+    final message = _messageController.text.trim();
+    await FirebaseFirestore.instance
+        .collection('chats')
+        .doc(userId)
+        .collection('messages')
+        .add({
+      'text': message,
+      'sender': 'user',
+      'timestamp': FieldValue.serverTimestamp(),
     });
+    _messageController.clear();
+    _scrollToBottom();
+  }
+
+  void _handleOptionTap(String option) async {
+    // Send the selected option as a user message
+    await FirebaseFirestore.instance
+        .collection('chats')
+        .doc(userId)
+        .collection('messages')
+        .add({
+      'text': option,
+      'sender': 'user',
+      'timestamp': FieldValue.serverTimestamp(),
+    });
+
+    // Simulate admin reply
+    await FirebaseFirestore.instance
+        .collection('chats')
+        .doc(userId)
+        .collection('messages')
+        .add({
+      'text': "We're reviewing your '$option' request and will get back to you shortly.",
+      'sender': 'admin',
+      'timestamp': FieldValue.serverTimestamp(),
+    });
+    _scrollToBottom();
+  }
+
+  void _scrollToBottom() {
+    // Add a slight delay to ensure the ListView has rendered the new item
+    Future.delayed(const Duration(milliseconds: 100), () {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  // Helper to format date for date separators
+  String _formatDateSeparator(DateTime date) {
+    if (DateUtils.isSameDay(date, DateTime.now())) {
+      return "Today";
+    } else if (DateUtils.isSameDay(date, DateTime.now().subtract(const Duration(days: 1)))) {
+      return "Yesterday";
+    } else {
+      return "${date.month}/${date.day}/${date.year}";
+    }
   }
 
   @override
@@ -60,278 +112,258 @@ class _ChatSupportPageState extends State<ChatSupportPage> {
     super.dispose();
   }
 
-  // Function to handle sending a text message
-  void _sendMessage() {
-    if (_messageController.text.isNotEmpty) {
-      setState(() {
-        _messages.add(ChatMessage(text: _messageController.text, isUser: true));
-      });
-      // Simulate an executive reply after a short delay
-      _simulateExecutiveReply(_messageController.text);
-      _messageController.clear();
-      _scrollToBottom(); // Scroll to the new message
-    }
-  }
-
-  // Function to handle taps on option buttons (travel issues)
-  void _handleOptionTap(String option) {
-    setState(() {
-      _messages.add(ChatMessage(text: option, isUser: true)); // Add the user's selected option as a message
-    });
-    // Simulate executive reply based on the selected travel issue option
-    if (option == "Flight Delay/Cancellation") {
-      setState(() {
-        _messages.add(ChatMessage(
-          text: "I understand. Please provide your flight number and airline.",
-          isUser: false,
-        ));
-        _messages.add(ChatMessage(text: "Issue Reported: Flight Delay/Cancellation", isUser: false, isStatusMessage: true));
-        _messages.add(ChatMessage(text: "Confirmation: We've received your request.", isUser: false, isStatusMessage: true));
-      });
-    } else if (option == "Lost Luggage") {
-      setState(() {
-        _messages.add(ChatMessage(
-          text: "I'm sorry to hear about your luggage. Can you provide your baggage claim tag number and flight details?",
-          isUser: false,
-        ));
-        _messages.add(ChatMessage(text: "Issue Reported: Lost Luggage", isUser: false, isStatusMessage: true));
-        _messages.add(ChatMessage(text: "Confirmation: We've initiated a search.", isUser: false, isStatusMessage: true));
-      });
-    } else if (option == "Booking Modification") {
-      setState(() {
-        _messages.add(ChatMessage(
-          text: "What changes would you like to make to your booking? Please provide your booking reference.",
-          isUser: false,
-        ));
-        _messages.add(ChatMessage(text: "Issue Reported: Booking Modification", isUser: false, isStatusMessage: true));
-        _messages.add(ChatMessage(text: "Confirmation: Request for modification received.", isUser: false, isStatusMessage: true));
-      });
-    } else if (option == "Emergency Assistance") {
-      setState(() {
-        _messages.add(ChatMessage(
-          text: "Please describe your emergency and your current location. We will connect you to the appropriate support immediately.",
-          isUser: false,
-        ));
-        _messages.add(ChatMessage(text: "Issue Reported: Emergency Assistance", isUser: false, isStatusMessage: true));
-        _messages.add(ChatMessage(text: "Confirmation: Emergency team notified.", isUser: false, isStatusMessage: true));
-      });
-    } else if (option == "Other Issue") {
-      setState(() {
-        _messages.add(ChatMessage(
-          text: "Please describe your issue in detail. Our executive will review it.",
-          isUser: false,
-        ));
-        _messages.add(ChatMessage(text: "Issue Reported: Other Issue", isUser: false, isStatusMessage: true));
-        _messages.add(ChatMessage(text: "Confirmation: Your query is being processed.", isUser: false, isStatusMessage: true));
-      });
-    }
-    _scrollToBottom(); // Scroll to the new messages
-  }
-
-  // Basic function to simulate an executive reply based on text input
-  void _simulateExecutiveReply(String userMessage) {
-    Future.delayed(const Duration(seconds: 1), () {
-      setState(() {
-        if (userMessage.toLowerCase().contains("flight number")) {
-          _messages.add(ChatMessage(text: "Thank you. We are checking the status of your flight.", isUser: false));
-        } else if (userMessage.toLowerCase().contains("baggage tag")) {
-          _messages.add(ChatMessage(text: "Got it. We are tracing your luggage now.", isUser: false));
-        } else if (userMessage.toLowerCase().contains("booking reference")) {
-          _messages.add(ChatMessage(text: "Understood. We are looking into your booking details.", isUser: false));
-        } else if (userMessage.toLowerCase().contains("location")) {
-          _messages.add(ChatMessage(text: "Assistance is being dispatched to your location.", isUser: false));
-        } else {
-          _messages.add(ChatMessage(text: "Thank you for the information. An executive will be with you shortly.", isUser: false));
-        }
-      });
-      _scrollToBottom(); // Scroll to the new reply
-    });
-  }
-
-  // Function to scroll the chat to the bottom
-  void _scrollToBottom() {
-    _scrollController.animateTo(
-      _scrollController.position.maxScrollExtent,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOut,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
+    // Access the primary blue color from your theme, consistent with HomeScreen
+    final Color primaryBlue = Theme.of(context).primaryColor; // Assumed to be Color(0xFF003165)
+    final Color lightBackgroundColor = const Color(0xFFE0F2F7); // From HomeScreen background
+
     return Scaffold(
+      backgroundColor: lightBackgroundColor, // Consistent background with Home Screen
       appBar: AppBar(
-        title: Row(
-          children: [
-            // Luwas Travel App Logo
-            // IMPORTANT: You need to add your logo image file to the 'assets/' folder
-            // and declare it in your pubspec.yaml file under the 'flutter: assets:' section.
-            // Example: Image.asset('assets/luwas_logo.png', height: 30),
-            // For now, using a placeholder icon, replace with your actual logo asset.
-            const Icon(Icons.flight_takeoff, color: Colors.white, size: 30), // Placeholder icon
-            const SizedBox(width: 10), // Spacing between logo and title
-            const Text("Luwas Travel App Support"), // Changed title for clarity
-          ],
+        title: Text(
+          "Chat with Us",
+          style: AppTextStyle.semiBold( // Using AppTextStyle for the title
+            fontSize: 20,
+            color: Colors.white, // AppBar title text color
+          ),
         ),
-        backgroundColor: Theme.of(context).primaryColor, // Use your app's primary color
+        backgroundColor: primaryBlue, // Use primary blue for AppBar background
+        elevation: 0, // Flat app bar like on home screen
+        iconTheme: const IconThemeData(color: Colors.white), // Back button color
       ),
       body: Column(
         children: [
-          // Expanded area for chat messages
           Expanded(
-            child: ListView.builder(
-              controller: _scrollController, // Attach the scroll controller
-              padding: const EdgeInsets.all(8.0),
-              itemCount: _messages.length,
-              itemBuilder: (context, index) {
-                final message = _messages[index];
+            child: StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('chats')
+                  .doc(userId)
+                  .collection('messages')
+                  .orderBy('timestamp')
+                  .snapshots(),
+              builder: (context, snapshot) {
+                if (!snapshot.hasData || snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator(color: Colors.blue)); // Use primary blue for loading
+                }
 
-                // Render date separator messages
-                if (message.isDateSeparator) {
+                if (snapshot.data!.docs.isEmpty) {
                   return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10.0),
-                      child: Text(
-                        message.text,
-                        style: const TextStyle(color: Colors.grey, fontSize: 12),
-                      ),
-                    ),
-                  );
-                }
-                // Render status messages (e.g., "Issue Reported", "Confirmation")
-                else if (message.isStatusMessage) {
-                  return Align(
-                    alignment: Alignment.centerRight, // Status messages align to the right
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-                      decoration: BoxDecoration(
-                        color: Colors.green[500], // Green background for status messages
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: Text(
-                        message.text,
-                        style: const TextStyle(color: Colors.white, fontSize: 14),
-                      ),
-                    ),
-                  );
-                }
-                // Render regular chat bubbles
-                else {
-                  return Align(
-                    alignment: message.isUser ? Alignment.centerRight : Alignment.centerLeft,
                     child: Column(
-                      crossAxisAlignment: message.isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Container(
-                          margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(
-                            // Use different colors for user and executive messages
-                            color: message.isUser ? Theme.of(context).colorScheme.secondary.withOpacity(0.8) : Colors.grey[300],
-                            borderRadius: BorderRadius.circular(15),
-                          ),
-                          child: Text(
-                            message.text,
-                            style: TextStyle(
-                              color: message.isUser ? Colors.white : Colors.black87,
-                            ),
+                        Icon(Icons.chat_bubble_outline, size: 80, color: primaryBlue.withOpacity(0.5)),
+                        const SizedBox(height: 16),
+                        Text(
+                          "Start a conversation!",
+                          style: AppTextStyle.regular(
+                            fontSize: 18,
+                            color: Colors.grey[600],
                           ),
                         ),
-                        // Display option buttons if available for executive messages
-                        if (message.options != null && !message.isUser)
-                          Wrap(
-                            alignment: WrapAlignment.start,
-                            spacing: 8.0, // Space between buttons
-                            runSpacing: 4.0, // Space between lines of buttons
-                            children: message.options!.map((option) {
-                              return ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.white, // White background for option buttons
-                                  foregroundColor: Theme.of(context).primaryColor, // Blue text for option buttons
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(20),
-                                    side: BorderSide(color: Theme.of(context).primaryColor), // Blue border
-                                  ),
-                                  elevation: 0, // No shadow for option buttons
-                                  padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
-                                ),
-                                onPressed: () => _handleOptionTap(option),
-                                child: Text(option),
-                              );
-                            }).toList(),
+                        Text(
+                          "We're here to help.",
+                          style: AppTextStyle.regular(
+                            fontSize: 14,
+                            color: Colors.grey[500],
                           ),
+                        ),
                       ],
                     ),
                   );
                 }
+
+                // Process messages to include date separators and pass timestamps
+                List<Widget> messageWidgets = [];
+                DateTime? lastDate;
+
+                for (int i = 0; i < snapshot.data!.docs.length; i++) {
+                  final doc = snapshot.data!.docs[i];
+                  final data = doc.data() as Map<String, dynamic>;
+                  final Timestamp? timestamp = data['timestamp'] as Timestamp?;
+                  final DateTime? messageDate = timestamp?.toDate();
+
+                  // Add date separator if the date changes
+                  if (messageDate != null && (lastDate == null || !DateUtils.isSameDay(lastDate, messageDate))) {
+                    messageWidgets.add(
+                      Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8.0),
+                          child: Chip(
+                            label: Text(
+                              _formatDateSeparator(messageDate),
+                              style: AppTextStyle.regular(fontSize: 12, color: Colors.black54),
+                            ),
+                            backgroundColor: Colors.grey[200],
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          ),
+                        ),
+                      ),
+                    );
+                    lastDate = messageDate;
+                  }
+
+                  messageWidgets.add(
+                    _buildMessageBubble(
+                      context,
+                      data['text'] ?? '',
+                      data['sender'] == 'user',
+                      timestamp?.toDate(), // Pass the actual timestamp
+                      (data['options'] as List?)?.cast<String>(), // Pass options
+                      primaryBlue,
+                    ),
+                  );
+                }
+
+                // Ensure scrolling to bottom after initial load or new messages
+                WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+
+                return ListView(
+                  controller: _scrollController,
+                  children: messageWidgets,
+                );
               },
             ),
           ),
-          // The message input bar at the bottom (retained from previous version)
-          Padding(
-            padding: const EdgeInsets.all(8.0),
+          // Extracted message input field into a separate helper widget
+          _buildMessageInput(primaryBlue),
+        ],
+      ),
+    );
+  }
+
+  // --- Helper Widgets for Message Bubbles and Input Field ---
+
+  Widget _buildMessageBubble(
+      BuildContext context,
+      String text,
+      bool isUser,
+      DateTime? timestamp, // Now accepts DateTime for timestamp display
+      List<String>? options, // Now accepts options for quick replies
+      Color primaryBlue,
+      ) {
+    return Align(
+      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      child: Column(
+        crossAxisAlignment: isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: [
+          Container(
+            margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: isUser ? primaryBlue : Colors.white, // User messages in primary blue, admin in white
+              borderRadius: isUser
+                  ? const BorderRadius.only(
+                topLeft: Radius.circular(18),
+                bottomLeft: Radius.circular(18),
+                topRight: Radius.circular(18),
+              )
+                  : const BorderRadius.only(
+                topRight: Radius.circular(18),
+                bottomRight: Radius.circular(18),
+                topLeft: Radius.circular(18),
+              ),
+              boxShadow: [ // Subtle shadow for a card-like effect, consistent with home
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.08),
+                  blurRadius: 5,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Text(
+              text,
+              style: AppTextStyle.regular( // Using AppTextStyle for message content
+                color: isUser ? Colors.white : Colors.black87,
+                fontSize: 16,
+              ),
+            ),
+          ),
+          // Display timestamp below the message bubble
+          if (timestamp != null)
+            Padding(
+              padding: EdgeInsets.only(
+                left: isUser ? 0 : 16, // Adjust padding based on sender
+                right: isUser ? 16 : 0,
+                bottom: 4,
+                top: 2,
+              ),
+              child: Text(
+                '${timestamp.hour % 12 == 0 ? 12 : timestamp.hour % 12}:${timestamp.minute.toString().padLeft(2, '0')} ${timestamp.hour < 12 ? 'AM' : 'PM'}',
+                style: AppTextStyle.regular( // Using AppTextStyle for timestamp
+                  fontSize: 10,
+                  color: Colors.grey[600],
+                ),
+              ),
+            ),
+          // Display quick reply options below admin messages
+          if (!isUser && options != null && options.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4.0),
+              child: Wrap( // Use Wrap for flowing options
+                spacing: 8.0, // Space between buttons
+                runSpacing: 4.0, // Space between lines of buttons
+                children: options.map((option) => OutlinedButton(
+                  onPressed: () => _handleOptionTap(option),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: primaryBlue, // Text color of button
+                    side: BorderSide(color: primaryBlue), // Border color
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)), // Rounded corners for buttons
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  ),
+                  child: Text(
+                    option,
+                    style: AppTextStyle.semiBold(fontSize: 14), // Using AppTextStyle for button text
+                  ),
+                )).toList(),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMessageInput(Color primaryBlue) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+      color: Colors.white, // White background for the input area
+      child: Row(
+        children: [
+          Expanded(
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.grey[200],
-                borderRadius: BorderRadius.circular(30.0),
-                boxShadow: [
+                color: const Color(0xFFF0F0F0), // Light grey background for the input field
+                borderRadius: BorderRadius.circular(25), // Highly rounded corners
+                boxShadow: [ // Subtle shadow to lift the input field
                   BoxShadow(
-                    color: Colors.grey.withOpacity(0.3),
-                    spreadRadius: 1,
+                    color: Colors.black.withOpacity(0.05),
                     blurRadius: 5,
-                    offset: const Offset(0, 3),
+                    offset: const Offset(0, 2),
                   ),
                 ],
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 8.0),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(25.0),
-                        border: Border.all(
-                          color: const Color(0xFF185C7C),
-                          width: 1.0,
-                        ),
-                      ),
-                      child: TextField(
-                        controller: _messageController,
-                        decoration: const InputDecoration(
-                          hintText: 'Type a message...',
-                          border: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          errorBorder: InputBorder.none,
-                          disabledBorder: InputBorder.none,
-                          contentPadding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
-                        ),
-                        maxLines: null,
-                        keyboardType: TextInputType.multiline,
-                      ),
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: _sendMessage,
-                    child: Container(
-                      padding: const EdgeInsets.all(12.0),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.secondary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.send,
-                        color: Colors.white,
-                        size: 24.0,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
+              child: TextField(
+                controller: _messageController,
+                decoration: InputDecoration(
+                  hintText: 'Type a message...',
+                  hintStyle: AppTextStyle.regular(color: Colors.grey[600]), // Using AppTextStyle for hint
+                  border: InputBorder.none, // Remove default TextField border
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                ),
+                style: AppTextStyle.regular(fontSize: 16), // Using AppTextStyle for input text
+                onSubmitted: (_) => _sendMessage(), // Allows sending by pressing enter key
               ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            decoration: BoxDecoration(
+              color: primaryBlue, // Send button background in primary blue
+              shape: BoxShape.circle, // Circular send button
+            ),
+            child: IconButton(
+              icon: const Icon(Icons.send, color: Colors.white), // White icon
+              onPressed: _sendMessage,
             ),
           ),
         ],
