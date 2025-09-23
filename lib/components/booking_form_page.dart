@@ -3,12 +3,13 @@ import 'package:intl/intl.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:http/http.dart' as http;
-import 'package:luwas_travel_app/components/payment_webview_page.dart';
 import 'dart:convert';
+
+import 'package:luwas_travel_app/components/payment_webview_page.dart';
 
 class BookingFormPage extends StatefulWidget {
   final Map<String, dynamic> destination;
-  final String groupSize; // ✅ optional with default
+  final String groupSize; // ✅ included
 
   const BookingFormPage({
     super.key,
@@ -22,6 +23,7 @@ class BookingFormPage extends StatefulWidget {
 
 class _BookingFormPageState extends State<BookingFormPage> {
   final _formKey = GlobalKey<FormState>();
+
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -33,7 +35,6 @@ class _BookingFormPageState extends State<BookingFormPage> {
   bool _isSubmitting = false;
   User? currentUser;
 
-  // ————————— Helpers —————————
   int _getGroupMultiplier(String groupSize) {
     switch (groupSize) {
       case 'Group of 2-3':
@@ -43,7 +44,7 @@ class _BookingFormPageState extends State<BookingFormPage> {
       case 'Group of 6':
         return 6;
       default:
-        return 1; // ✅ fallback for "Group of 1"
+        return 1;
     }
   }
 
@@ -52,11 +53,15 @@ class _BookingFormPageState extends State<BookingFormPage> {
     return double.tryParse(value.toString()) ?? 0.0;
   }
 
-  // ————————— Lifecycle —————————
   @override
   void initState() {
     super.initState();
     currentUser = FirebaseAuth.instance.currentUser;
+
+    if (currentUser != null) {
+      _nameController.text = currentUser!.displayName ?? '';
+      _emailController.text = currentUser!.email ?? '';
+    }
 
     FirebaseAuth.instance.authStateChanges().listen((user) {
       if (mounted) {
@@ -104,15 +109,16 @@ class _BookingFormPageState extends State<BookingFormPage> {
     final totalPrice = basePrice * multiplier;
 
     try {
-      final docRef = await FirebaseFirestore.instance.collection('bookings').add({
+      final docRef =
+          await FirebaseFirestore.instance.collection('bookings').add({
         'fullName': _nameController.text,
         'email': _emailController.text,
         'phone': _phoneController.text,
-        'localAddress': _addressController.text,
+        'address': _addressController.text,
         'departureDate': _departureController.text,
         'returnDate': _returnController.text,
         'specialRequests': _specialRequestsController.text,
-        'groupSize': widget.groupSize, // ✅ always stored (default if not passed)
+        'groupSize': widget.groupSize,
         'destination': widget.destination['title'],
         'destinationId': widget.destination['id'],
         'totalPrice': totalPrice,
@@ -140,7 +146,10 @@ class _BookingFormPageState extends State<BookingFormPage> {
         if (data['url'] != null && mounted) {
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (context) => PaymentWebViewPage(checkoutUrl: data['url'])),
+            MaterialPageRoute(
+              builder: (context) =>
+                  PaymentWebViewPage(checkoutUrl: data['url']),
+            ),
           );
         } else {
           throw Exception('No payment URL returned.');
@@ -150,7 +159,9 @@ class _BookingFormPageState extends State<BookingFormPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Booking failed: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Booking failed: $e')),
+        );
       }
     }
 
@@ -159,7 +170,7 @@ class _BookingFormPageState extends State<BookingFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    final currency = NumberFormat.currency(locale: 'en_PH', symbol: '₱', decimalDigits: 0);
+    final currency = NumberFormat.currency(locale: 'en_PH', symbol: '₱');
     final basePrice = _parsePrice(widget.destination['price']);
     final multiplier = _getGroupMultiplier(widget.groupSize);
     final total = basePrice * multiplier;
@@ -170,108 +181,104 @@ class _BookingFormPageState extends State<BookingFormPage> {
         backgroundColor: const Color(0xFF093581),
         foregroundColor: Colors.white,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            children: [
-              // ✅ Show selected group size with fallback
-              Text(
-                "Selected Group: ${widget.groupSize}",
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
+      // ✅ updated to SafeArea + Scrollable form
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16.0),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              children: [
+                Text("Selected Group: ${widget.groupSize}",
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
 
-              TextFormField(
-                controller: _nameController,
-                decoration: const InputDecoration(labelText: 'Full Name'),
-                validator: (val) => val!.isEmpty ? 'Required' : null,
-              ),
-              const SizedBox(height: 12),
+                TextFormField(
+                  controller: _nameController,
+                  decoration: const InputDecoration(labelText: 'Full Name'),
+                  validator: (val) => val!.isEmpty ? 'Required' : null,
+                ),
+                const SizedBox(height: 12),
 
-              TextFormField(
-                controller: _emailController,
-                decoration: const InputDecoration(labelText: 'Email'),
-                keyboardType: TextInputType.emailAddress,
-                validator: (val) {
-                  final v = (val ?? '').trim();
-                  if (v.isEmpty) return 'Required';
-                  final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
-                  return emailRegex.hasMatch(v) ? null : 'Enter a valid email';
-                },
-              ),
-              const SizedBox(height: 12),
+                TextFormField(
+                  controller: _emailController,
+                  decoration: const InputDecoration(labelText: 'Email'),
+                  keyboardType: TextInputType.emailAddress,
+                  validator: (val) => val!.isEmpty ? 'Required' : null,
+                ),
+                const SizedBox(height: 12),
 
-              TextFormField(
-                controller: _phoneController,
-                decoration: const InputDecoration(labelText: 'Phone Number'),
-                keyboardType: TextInputType.phone,
-                validator: (val) => val!.isEmpty ? 'Required' : null,
-              ),
-              const SizedBox(height: 12),
+                TextFormField(
+                  controller: _phoneController,
+                  decoration: const InputDecoration(labelText: 'Phone Number'),
+                  validator: (val) => val!.isEmpty ? 'Required' : null,
+                ),
+                const SizedBox(height: 12),
 
-              TextFormField(
-                controller: _addressController,
-                decoration: const InputDecoration(labelText: 'Local Address'),
-                validator: (val) => val!.isEmpty ? 'Required' : null,
-              ),
-              const SizedBox(height: 12),
+                TextFormField(
+                  controller: _addressController,
+                  decoration: const InputDecoration(labelText: 'Local Address'),
+                ),
+                const SizedBox(height: 12),
 
-              TextFormField(
-                controller: _departureController,
-                readOnly: true,
-                decoration: InputDecoration(
-                  labelText: 'Departure Date',
-                  suffixIcon: IconButton(
-                    icon: const Icon(Icons.calendar_today),
-                    onPressed: () => _selectDate(_departureController),
+                TextFormField(
+                  controller: _departureController,
+                  readOnly: true,
+                  decoration: InputDecoration(
+                    labelText: 'Departure Date',
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.calendar_today),
+                      onPressed: () => _selectDate(_departureController),
+                    ),
+                  ),
+                  validator: (val) => val!.isEmpty ? 'Select a date' : null,
+                ),
+                const SizedBox(height: 12),
+
+                TextFormField(
+                  controller: _returnController,
+                  readOnly: true,
+                  decoration: InputDecoration(
+                    labelText: 'Return Date',
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.calendar_today),
+                      onPressed: () => _selectDate(_returnController),
+                    ),
                   ),
                 ),
-                validator: (val) => val!.isEmpty ? 'Select a date' : null,
-              ),
-              const SizedBox(height: 12),
+                const SizedBox(height: 12),
 
-              TextFormField(
-                controller: _returnController,
-                readOnly: true,
-                decoration: InputDecoration(
-                  labelText: 'Return Date',
-                  suffixIcon: IconButton(
-                    icon: const Icon(Icons.calendar_today),
-                    onPressed: () => _selectDate(_returnController),
+                TextFormField(
+                  controller: _specialRequestsController,
+                  decoration:
+                      const InputDecoration(labelText: 'Special Requests'),
+                  maxLines: 3,
+                ),
+                const SizedBox(height: 20),
+
+                Text(
+                  'Total Price: ${currency.format(total)}',
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+
+                ElevatedButton(
+                  onPressed: _isSubmitting ? null : _submitForm,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.orange,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
                   ),
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _specialRequestsController,
-                decoration: const InputDecoration(labelText: 'Special Requests'),
-                maxLines: 3,
-              ),
-              const SizedBox(height: 20),
-
-              // ✅ Show computed total price
-              Text(
-                'Total Price: ${currency.format(total)}',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-
-              ElevatedButton(
-                onPressed: _isSubmitting ? null : _submitForm,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.orange,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                child: Text(
-                  _isSubmitting ? 'Processing...' : 'Book & Pay Now',
-                  style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-                ),
-              )
-            ],
+                  child: Text(
+                    _isSubmitting ? 'Processing...' : 'Book & Pay Now',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, color: Colors.white),
+                  ),
+                )
+              ],
+            ),
           ),
         ),
       ),

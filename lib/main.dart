@@ -8,7 +8,7 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 import 'firebase_options.dart';
 
 // Screens
-import 'package:luwas_travel_app/screens/splash_screen.dart';
+import 'package:luwas_travel_app/screens/splash_screen.dart'; // ✅ now entry point
 import 'package:luwas_travel_app/features/auth/email_password_login/pages/login_page.dart';
 import 'package:luwas_travel_app/components/home_section.dart';
 import 'package:luwas_travel_app/components/home_screen.dart';
@@ -16,8 +16,9 @@ import 'package:luwas_travel_app/components/destination_page.dart';
 import 'package:luwas_travel_app/components/itinerary_page.dart';
 import 'package:luwas_travel_app/components/travel_history_page.dart';
 import 'package:luwas_travel_app/components/chat_support_page.dart';
-import 'package:luwas_travel_app/components/promo_page.dart';   // ✅ Added promo page
+import 'package:luwas_travel_app/components/promo_page.dart';
 import 'package:luwas_travel_app/screens/profile_page.dart';
+import 'package:luwas_travel_app/features/auth/services/auth_service.dart';
 
 class SupportPage extends StatelessWidget {
   const SupportPage({super.key});
@@ -40,22 +41,20 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  // App Check
+  // Firebase App Check
   if (defaultTargetPlatform == TargetPlatform.iOS) {
-    await FirebaseAppCheck.instance.activate(
-      appleProvider: AppleProvider.debug,
-    );
+    await FirebaseAppCheck.instance.activate(appleProvider: AppleProvider.debug);
   } else if (defaultTargetPlatform == TargetPlatform.android) {
-    await FirebaseAppCheck.instance.activate(
-      androidProvider: AndroidProvider.debug,
-    );
+    await FirebaseAppCheck.instance.activate(androidProvider: AndroidProvider.debug);
   } else {
     await FirebaseAppCheck.instance.activate();
   }
 
   await FirebaseAppCheck.instance.setTokenAutoRefreshEnabled(true);
 
-  SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  // ✅ Fix: Show status bar (time, Wi-Fi, battery) instead of hiding
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+
   runApp(const MyApp());
 }
 
@@ -71,26 +70,26 @@ class MyApp extends StatelessWidget {
         secondary: const Color(0xFF185C7C),
       ),
       inputDecorationTheme: InputDecorationTheme(
-        labelStyle: const TextStyle(color: Color(0xFF003165)),
-        floatingLabelStyle: const TextStyle(color: Color(0xFF003165)),
+        labelStyle: const TextStyle(color: Colors.white70),
+        floatingLabelStyle: const TextStyle(color: Colors.white),
         focusedBorder: OutlineInputBorder(
-          borderSide: const BorderSide(color: Color(0xFF003165), width: 2.0),
-          borderRadius: BorderRadius.circular(10.0),
+          borderSide: const BorderSide(color: Colors.white, width: 2.0),
+          borderRadius: BorderRadius.circular(12.0),
         ),
         enabledBorder: OutlineInputBorder(
-          borderSide: const BorderSide(color: Color(0xFF185C7C), width: 1.0),
-          borderRadius: BorderRadius.circular(10.0),
+          borderSide: const BorderSide(color: Colors.white),
+          borderRadius: BorderRadius.circular(12.0),
         ),
         errorBorder: OutlineInputBorder(
           borderSide: const BorderSide(color: Colors.red, width: 1.0),
-          borderRadius: BorderRadius.circular(10.0),
+          borderRadius: BorderRadius.circular(12.0),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderSide: const BorderSide(color: Colors.red, width: 2.0),
-          borderRadius: BorderRadius.circular(10.0),
+          borderRadius: BorderRadius.circular(12.0),
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10.0),
+          borderRadius: BorderRadius.circular(12.0),
         ),
       ),
       useMaterial3: true,
@@ -100,16 +99,15 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Luwas Travel App',
       theme: theme,
-      initialRoute: '/',
+      home: const SplashScreen(), // ✅ start with splash
       routes: {
-        '/': (context) => const SplashScreen(),
         '/login': (context) => const LogInPage(),
         '/home': (context) => const HomeSection(),
         '/welcome': (context) => const HomeScreen(),
         '/destinations': (context) => const DestinationPage(),
         '/itineraries': (context) => const ItineraryPage(),
         '/travel-history': (context) => const TravelHistoryPage(),
-        '/promo': (context) => const PromoPage(),       // ✅ Added promo
+        '/promo': (context) => const PromoPage(),
         '/support': (context) => const SupportPage(),
         '/profile': (context) => const ProfilePage(),
         '/chat_support': (context) => const ChatSupportPage(),
@@ -117,3 +115,42 @@ class MyApp extends StatelessWidget {
     );
   }
 }
+
+// -------------------- AuthGate --------------------
+class AuthGate extends StatefulWidget {
+  const AuthGate({super.key});
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  final AuthService _authService = AuthService();
+  bool _loading = true;
+  bool _signedIn = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAuth();
+  }
+
+  Future<void> _checkAuth() async {
+    final isSignedIn = await _authService.isSignedIn();
+    if (mounted) {
+      setState(() {
+        _signedIn = isSignedIn;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const SizedBox.shrink(); // splash still visible
+    }
+    return _signedIn ? const HomeSection() : const LogInPage();
+  }
+}
+

@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:luwas_travel_app/theme/app_text_style.dart';
+import 'package:shimmer/shimmer.dart';
+import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 
-import 'package:luwas_travel_app/screens/profile_page.dart';
-import 'package:luwas_travel_app/components/travel_history_page.dart';
-import 'package:luwas_travel_app/components/destination_page.dart';
+// ✅ Import detail pages
 import 'package:luwas_travel_app/components/destination_detail_page.dart';
 import 'package:luwas_travel_app/components/trip_details_page.dart';
-import 'package:luwas_travel_app/theme/app_text_style.dart';
-import 'package:luwas_travel_app/components/chat_support_page.dart';
-import 'package:luwas_travel_app/components/promo_page.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -17,9 +16,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
-  int _selectedIndex = 0;
-
+class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   List<Map<String, dynamic>> discoverSections = [];
   List<Map<String, dynamic>> itineraries = [];
 
@@ -34,11 +31,11 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   final List<Map<String, dynamic>> bottomNavItems = const [
-    {"title": "Home", "icon": Icons.home},
-    {"title": "Explore", "icon": Icons.search},
-    {"title": "Promo", "icon": Icons.local_offer},
-    {"title": "Itinerary", "icon": Icons.calendar_month},
-    {"title": "Profile", "icon": Icons.person},
+    {"title": "Home", "icon": Icons.home, "route": "/home"},
+    {"title": "Explore", "icon": Icons.search, "route": "/destinations"},
+    {"title": "Promo", "icon": Icons.local_offer, "route": "/promo"},
+    {"title": "Itinerary", "icon": Icons.calendar_month, "route": "/itineraries"},
+    {"title": "Profile", "icon": Icons.person, "route": "/profile"},
   ];
 
   @override
@@ -46,6 +43,23 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     fetchDiscoverSections();
     fetchItineraries();
+    fetchUserProfile();
+  }
+
+  Future<void> fetchUserProfile() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      final doc =
+          await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      if (doc.exists) {
+        final data = doc.data()!;
+        setState(() {
+          userName = data['name'] ?? user.displayName ?? "Traveler";
+          userPhotoUrl = data['photoUrl'] ?? "";
+          userLocation = data['location'] ?? "Philippines";
+        });
+      }
+    }
   }
 
   void fetchDiscoverSections() async {
@@ -55,9 +69,15 @@ class _HomeScreenState extends State<HomeScreen> {
       discoverSections = snapshot.docs.map((doc) {
         final data = doc.data();
         return {
-          "id": doc.id, // ✅ pass Firestore ID
+          "id": doc.id,
           "title": data['name'] ?? '',
           "image": data['imageUrl'] ?? 'assets/images/fallback.jpg',
+          "location": data['location'] ?? "Philippines",
+          "description": data['description'] ?? "No description available.",
+          "price": (data['price'] ?? 0).toDouble(),
+          "rating": (data['rating'] ?? 4.5).toDouble(),
+          "latitude": (data['latitude'] ?? 0).toDouble(),
+          "longitude": (data['longitude'] ?? 0).toDouble(),
         };
       }).toList();
     });
@@ -67,344 +87,279 @@ class _HomeScreenState extends State<HomeScreen> {
     final snapshot =
         await FirebaseFirestore.instance.collection('itineraries').get();
     setState(() {
-      itineraries = snapshot.docs.map((doc) => doc.data()).toList();
+      itineraries = snapshot.docs.map((doc) {
+        final data = doc.data();
+        return {
+          "id": doc.id,
+          "title": data['title'] ?? 'Untitled Itinerary',
+          "image": data['image'] ?? 'assets/images/fallback.jpg',
+          "description": data['description'] ?? "No description available.",
+          "duration": data['duration'] ?? "1 Day",
+          "price": (data['price'] ?? 0).toDouble(),
+          "departure": data['departure'] ?? "TBA",
+          "rating": (data['rating'] ?? 4.8).toDouble(),
+          "reviews": (data['reviews'] ?? 0).toString(),
+          "tags": data['tags'] ?? [],
+        };
+      }).toList();
     });
   }
 
-  void _onItemTapped(int index) {
-    setState(() => _selectedIndex = index);
+  String getGreeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return "Good Morning 👋";
+    if (hour < 18) return "Good Afternoon ☀️";
+    return "Good Evening 🌙";
+  }
 
-    if (index == 2) {
-      // Promo → open as pushed page
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const PromoPage()),
-      );
-      return;
-    }
-    if (index == 4) {
-      // Profile → open as pushed page
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const ProfilePage()),
-      );
-      return;
-    }
+  void _onItemTapped(int index) {
+    if (index == 0) return; // Stay on home
+    final route = bottomNavItems[index]["route"] as String;
+    Navigator.pushNamed(context, route);
   }
 
   @override
   Widget build(BuildContext context) {
     final Color primaryBlue = Theme.of(context).primaryColor;
 
-    final List<Widget> pages = [
-      _buildHomeContent(primaryBlue),
-      const DestinationPage(),
-      Container(), // Promo handled by push
-      const TravelHistoryPage(),
-      Container(), // Profile handled by push
-    ];
-
     return Scaffold(
-      backgroundColor: const Color(0xFFE0F2F7),
-      body: pages[_selectedIndex],
+      backgroundColor: const Color(0xFFF4F9FC),
+      body: SafeArea(
+        child: CustomScrollView(
+          slivers: [
+            // Greeting AppBar
+            SliverAppBar(
+              expandedHeight: 100,
+              floating: false,
+              pinned: false,
+              backgroundColor: Colors.transparent,
+              flexibleSpace: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(getGreeting(),
+                              style: AppTextStyle.regular(
+                                  fontSize: 14, color: Colors.grey[700])),
+                          const SizedBox(height: 4),
+                          Text(userName, style: AppTextStyle.bold(fontSize: 20)),
+                        ],
+                      ),
+                    ),
+                    CircleAvatar(
+                      radius: 26,
+                      backgroundColor: Colors.blue.shade700,
+                      backgroundImage: userPhotoUrl.isNotEmpty
+                          ? NetworkImage(userPhotoUrl)
+                          : null,
+                      child: userPhotoUrl.isEmpty
+                          ? Text(userName[0],
+                              style: const TextStyle(color: Colors.white))
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+            ),
 
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: primaryBlue,
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const ChatSupportPage()),
-          );
-        },
-        child: const Icon(Icons.chat, color: Colors.white),
-      ),
+            // Main content
+            SliverPadding(
+              padding: const EdgeInsets.all(16.0),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                  _buildSectionHeader("Featured Itineraries",
+                      subtitle: "Explore curated journeys designed for you"),
+                  _buildAnimatedList(itineraries, isItinerary: true),
+                  const SizedBox(height: 24),
 
-      bottomNavigationBar: _buildCustomBottomNavBar(primaryBlue),
-    );
-  }
+                  _buildSectionHeader("Discover",
+                      subtitle: "Find top destinations loved by travelers",
+                      action: "See more",
+                      onTap: () =>
+                          Navigator.pushNamed(context, "/destinations")),
+                  _buildAnimatedList(discoverSections),
+                  const SizedBox(height: 24),
 
-  Widget _buildHomeContent(Color primaryBlue) {
-    return CustomScrollView(
-      slivers: [
-        SliverAppBar(
-          expandedHeight: 0,
-          floating: true,
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 16.0),
-              child: Row(
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(userName,
-                          style: AppTextStyle.semiBold(
-                              fontSize: 16, color: Colors.black87)),
-                      Text("📍 $userLocation",
-                          style: AppTextStyle.regular(
-                              fontSize: 12, color: Colors.grey[600])),
-                    ],
-                  ),
-                  const SizedBox(width: 8),
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: Colors.blue.shade700,
-                    backgroundImage: userPhotoUrl.isNotEmpty
-                        ? NetworkImage(userPhotoUrl)
-                        : null,
-                    child: userPhotoUrl.isEmpty
-                        ? Text(
-                            userName[0],
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold),
-                          )
-                        : null,
-                  ),
-                ],
+                  _buildSectionHeader("Travel History",
+                      subtitle: "Relive your past adventures",
+                      action: "See more",
+                      onTap: () =>
+                          Navigator.pushNamed(context, "/travel-history")),
+                  _buildAnimatedList(pastTripsShortList, isLocal: true),
+                  const SizedBox(height: 80),
+                ]),
               ),
             ),
           ],
         ),
+      ),
 
-        SliverPadding(
-          padding: const EdgeInsets.all(16.0),
-          sliver: SliverList(
-            delegate: SliverChildListDelegate([
-              // Featured Itineraries
-              Text("Featured Itineraries",
-                  style: AppTextStyle.bold(fontSize: 22)),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 200,
-                child: itineraries.isEmpty
-                    ? const Center(child: CircularProgressIndicator())
-                    : ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: itineraries.length,
-                        itemBuilder: (context, index) {
-                          final trip = itineraries[index];
-                          return GestureDetector(
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) =>
-                                        TripDetailsPage(trip: trip)),
-                              );
-                            },
-                            child: Container(
-                              width: 280,
-                              margin: const EdgeInsets.only(right: 16),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(20),
-                                boxShadow: [
-                                  BoxShadow(
-                                      color: Colors.black26, blurRadius: 8)
-                                ],
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(20),
-                                child: Stack(
-                                  children: [
-                                    Image.network(trip['image'],
-                                        width: 280,
-                                        height: 200,
-                                        fit: BoxFit.cover),
-                                    Container(
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          begin: Alignment.topCenter,
-                                          end: Alignment.bottomCenter,
-                                          colors: [
-                                            Colors.transparent,
-                                            Colors.black54
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    Positioned(
-                                      bottom: 16,
-                                      left: 16,
-                                      child: Text(trip['title'] ?? "Unknown",
-                                          style: AppTextStyle.bold(
-                                              color: Colors.white,
-                                              fontSize: 18)),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        }),
-              ),
-              const SizedBox(height: 24),
+      // ✅ Add Bottom Nav Bar
+      bottomNavigationBar: _buildCustomBottomNavBar(primaryBlue),
+    );
+  }
 
-              // Discover
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text("Discover", style: AppTextStyle.bold(fontSize: 22)),
-                  TextButton(
-                    onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const DestinationPage())),
-                    child: Text("See more",
-                        style: AppTextStyle.semiBold(color: primaryBlue)),
-                  ),
-                ],
+  Widget _buildSectionHeader(String title,
+      {String? subtitle, String? action, VoidCallback? onTap}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(title, style: AppTextStyle.bold(fontSize: 22)),
+            if (action != null)
+              TextButton(
+                onPressed: onTap,
+                child: Text(action,
+                    style: AppTextStyle.semiBold(
+                        color: Theme.of(context).primaryColor)),
               ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 200,
-                child: discoverSections.isEmpty
-                    ? const Center(child: CircularProgressIndicator())
-                    : ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: discoverSections.length,
-                        itemBuilder: (context, index) {
-                          final item = discoverSections[index];
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 16),
-                            child: _buildDiscoverCard(context, item),
-                          );
-                        }),
-              ),
-              const SizedBox(height: 24),
-
-              // Travel History
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text("Travel History",
-                      style: AppTextStyle.bold(fontSize: 22)),
-                  TextButton(
-                    onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const TravelHistoryPage())),
-                    child: Text("See more",
-                        style: AppTextStyle.semiBold(color: primaryBlue)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 200,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: pastTripsShortList.length,
-                  itemBuilder: (context, index) {
-                    final trip = pastTripsShortList[index];
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 16),
-                      child: _buildPastTripCard(context, trip),
-                    );
-                  },
-                ),
-              ),
-            ]),
+          ],
+        ),
+        if (subtitle != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 12),
+            child: Text(subtitle,
+                style: AppTextStyle.regular(
+                    fontSize: 14, color: Colors.grey[600])),
           ),
-        )
       ],
     );
   }
 
-  Widget _buildDiscoverCard(
-      BuildContext context, Map<String, dynamic> item) {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-              builder: (_) =>
-                  DestinationDetailPage(destinationId: item['id'])),
-        );
-      },
-      child: Container(
-        width: 180,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withOpacity(0.1),
-                blurRadius: 8,
-                offset: const Offset(0, 4))
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: Stack(
-            children: [
-              Image.network(item['image'],
-                  width: 180, height: 200, fit: BoxFit.cover),
-              Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.transparent, Colors.black54]),
-                ),
-              ),
-              Positioned(
-                bottom: 16,
-                left: 16,
-                child: Text(item['title'],
-                    style: AppTextStyle.semiBold(
-                        color: Colors.white, fontSize: 16)),
-              ),
-            ],
+  Widget _buildAnimatedList(List items,
+      {bool isItinerary = false, bool isLocal = false}) {
+    if (items.isEmpty) {
+      return SizedBox(
+        height: 200,
+        child: Shimmer.fromColors(
+          baseColor: Colors.grey.shade300,
+          highlightColor: Colors.grey.shade100,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemCount: 3,
+            itemBuilder: (_, __) => Container(
+              width: 180,
+              margin: const EdgeInsets.only(right: 16),
+              decoration: BoxDecoration(
+                  color: Colors.white, borderRadius: BorderRadius.circular(20)),
+            ),
           ),
         ),
-      ),
-    );
-  }
+      );
+    }
 
-  Widget _buildPastTripCard(
-      BuildContext context, Map<String, dynamic> trip) {
-    return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const TravelHistoryPage()),
-      ),
-      child: Container(
-        width: 180,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withOpacity(0.1),
-                blurRadius: 8,
-                offset: const Offset(0, 4))
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: Stack(
-            children: [
-              Image.asset(trip['image'],
-                  width: 180, height: 200, fit: BoxFit.cover),
-              Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.transparent, Colors.black54]),
+    return SizedBox(
+      height: 220,
+      child: AnimationLimiter(
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          itemCount: items.length,
+          itemBuilder: (context, index) {
+            final item = items[index];
+            final String title = isItinerary
+                ? item['title'] ?? 'Unknown Itinerary'
+                : item['title'] ?? item['location'];
+            final String image = isLocal
+                ? item['image']
+                : item['image'] ?? item['imageUrl'];
+
+            return AnimationConfiguration.staggeredList(
+              position: index,
+              duration: const Duration(milliseconds: 500),
+              child: SlideAnimation(
+                horizontalOffset: 50.0,
+                child: FadeInAnimation(
+                  child: GestureDetector(
+                    onTap: () {
+                      if (isLocal) return;
+
+                      if (isItinerary) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => TripDetailsPage(trip: item),
+                          ),
+                        );
+                      } else {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => DestinationDetailPage(
+                              destination: {
+                                "id": item["id"],
+                                "title": title,
+                                "image": image,
+                                "location": item["location"],
+                                "description": item["description"],
+                                "price": item["price"],
+                                "rating": item["rating"],
+                                "latitude": item["latitude"],
+                                "longitude": item["longitude"],
+                              },
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                    child: Container(
+                      width: 180,
+                      margin: const EdgeInsets.only(right: 16),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(color: Colors.black26, blurRadius: 8)
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: Stack(
+                          children: [
+                            Image.network(
+                              image,
+                              fit: BoxFit.cover,
+                              width: 180,
+                              height: double.infinity,
+                              errorBuilder: (_, __, ___) => Image.asset(
+                                "assets/images/fallback.jpg",
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            Container(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Colors.transparent,
+                                    Colors.black54
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              bottom: 16,
+                              left: 16,
+                              child: Text(
+                                title,
+                                style: AppTextStyle.bold(
+                                    color: Colors.white, fontSize: 16),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              Positioned(
-                bottom: 16,
-                left: 16,
-                child: Text(trip['location'],
-                    style: AppTextStyle.semiBold(
-                        color: Colors.white, fontSize: 16)),
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
@@ -415,20 +370,17 @@ class _HomeScreenState extends State<HomeScreen> {
       height: 80,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius:
-            const BorderRadius.vertical(top: Radius.circular(30)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
         boxShadow: [
           BoxShadow(
-              color: Colors.black26,
-              blurRadius: 10,
-              offset: const Offset(0, -5))
+              color: Colors.black26, blurRadius: 10, offset: const Offset(0, -5))
         ],
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: List.generate(bottomNavItems.length, (index) {
           final item = bottomNavItems[index];
-          final bool isSelected = _selectedIndex == index;
+          final bool isSelected = index == 0; // highlight Home
           return Expanded(
             child: InkWell(
               onTap: () => _onItemTapped(index),
@@ -441,8 +393,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 4),
                   Text(item["title"] as String,
                       style: isSelected
-                          ? AppTextStyle.bold(
-                              color: primaryBlue, fontSize: 12)
+                          ? AppTextStyle.bold(color: primaryBlue, fontSize: 12)
                           : AppTextStyle.regular(
                               color: Colors.grey[600], fontSize: 12)),
                 ],

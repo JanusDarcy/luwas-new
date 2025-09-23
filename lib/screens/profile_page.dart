@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:luwas_travel_app/main.dart'; // for firebaseApp
+import 'package:luwas_travel_app/components/chat_support_page.dart'; // ✅ Import ChatSupportPage
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -51,10 +52,7 @@ class _ProfilePageState extends State<ProfilePage> {
         imageQuality: 85,
       );
       if (!mounted) return;
-      if (file == null) {
-        // user cancelled
-        return;
-      }
+      if (file == null) return;
       setState(() => _picked = file);
     } catch (e) {
       if (!mounted) return;
@@ -78,7 +76,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
     try {
       String? newPhotoUrl = _photoUrl;
-
       if (_picked != null) {
         newPhotoUrl = await _uploadAvatar(uid, _picked!);
       }
@@ -91,9 +88,8 @@ class _ProfilePageState extends State<ProfilePage> {
         'bio': _bioC.text.trim(),
         if (newPhotoUrl != null) 'photoUrl': newPhotoUrl,
         'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true)); // <-- merge; keeps uid immutable per your rules
+      }, SetOptions(merge: true));
 
-      // Optional: sync FirebaseAuth profile
       await _auth.currentUser?.updateDisplayName(_nameC.text.trim());
       if (newPhotoUrl != null) {
         await _auth.currentUser?.updatePhotoURL(newPhotoUrl);
@@ -112,9 +108,8 @@ class _ProfilePageState extends State<ProfilePage> {
       }
     } on FirebaseException catch (e) {
       if (!mounted) return;
-      final msg = e.message ?? e.code;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Save failed: $msg')),
+        SnackBar(content: Text('Save failed: ${e.message ?? e.code}')),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -122,7 +117,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _confirmAndSignOut() async {
-    if (_saving || _picking) return; // avoid weird states during operations
+    if (_saving || _picking) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -139,7 +134,6 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       await _auth.signOut();
       if (!mounted) return;
-      // Navigate to login and clear back stack
       Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
     } catch (e) {
       if (!mounted) return;
@@ -153,7 +147,6 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     final user = _auth.currentUser;
     if (user == null) {
-      // If somehow here while signed out, kick to login
       Future.microtask(() {
         if (mounted) {
           Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
@@ -175,7 +168,6 @@ class _ProfilePageState extends State<ProfilePage> {
             : null,
         title: const Text('My Profile'),
         actions: [
-          // Edit / Save
           if (!_editing)
             IconButton(
               icon: const Icon(Icons.edit),
@@ -193,7 +185,6 @@ class _ProfilePageState extends State<ProfilePage> {
                   : const Icon(Icons.check),
               onPressed: _saving ? null : () => _save(uid),
             ),
-          // Overflow menu with Sign out
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == 'signout') _confirmAndSignOut();
@@ -218,8 +209,6 @@ class _ProfilePageState extends State<ProfilePage> {
           }
 
           final data = snap.data?.data() ?? {};
-
-          // Sync controllers when not editing (don’t overwrite while typing)
           _photoUrl ??= data['photoUrl'] as String?;
           if (!_editing) {
             _nameC.text = (data['name'] ?? user.displayName ?? '') as String;
@@ -269,7 +258,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
                 TextField(
                   controller: _emailC,
-                  enabled: false, // keep email read-only in UI
+                  enabled: false,
                   decoration: const InputDecoration(labelText: 'Email'),
                 ),
                 const SizedBox(height: 12),
@@ -291,6 +280,19 @@ class _ProfilePageState extends State<ProfilePage> {
                   decoration: const InputDecoration(labelText: 'Bio'),
                 ),
                 const SizedBox(height: 24),
+
+                // ✅ Help & Support button
+                ListTile(
+                  leading: const Icon(Icons.support_agent, color: Colors.green),
+                  title: const Text("Help & Support"),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const ChatSupportPage()),
+                    );
+                  },
+                ),
+                const Divider(),
 
                 if (_editing)
                   SizedBox(

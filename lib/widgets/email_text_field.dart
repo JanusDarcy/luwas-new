@@ -1,4 +1,3 @@
-// lib/widgets/email_text_field.dart
 import 'package:flutter/material.dart';
 
 class EmailTextField extends StatelessWidget {
@@ -18,12 +17,20 @@ class EmailTextField extends StatelessWidget {
     return TextFormField(
       controller: emailController,
       keyboardType: TextInputType.emailAddress,
-      // REMOVED explicit InputDecoration styling for border and label color.
-      // These will now be inherited from ThemeData's inputDecorationTheme in main.dart.
+      cursorColor: Colors.white, // ✅ White cursor
+      style: const TextStyle(color: Colors.white), // ✅ White text
       decoration: InputDecoration(
         labelText: labelText,
-        // If you need an icon, add it here:
-        // prefixIcon: Icon(Icons.email, color: Theme.of(context).primaryColor),
+        labelStyle: const TextStyle(color: Colors.white70), // ✅ White label
+        hintStyle: const TextStyle(color: Colors.white54), // ✅ White hint
+        enabledBorder: OutlineInputBorder(
+          borderSide: const BorderSide(color: Colors.white),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderSide: const BorderSide(color: Colors.white, width: 2),
+          borderRadius: BorderRadius.circular(12),
+        ),
       ),
       validator: (value) {
         if (value == null || value.isEmpty) {

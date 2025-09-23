@@ -1,40 +1,46 @@
 name: luwas_travel_app
-description: "A new Flutter project."
+description: "A modern travel booking app for Filipinos (LUWAS)."
 publish_to: 'none'
 
 version: 1.0.0+1
 
 environment:
-  sdk: '^3.7.0'   # <-- updated
+  sdk: '>=3.7.0 <4.0.0'   # ✅ safer constraint
 
 dependencies:
   flutter:
     sdk: flutter
 
-  # Firebase core + services
+  # -------------------- Firebase core + services --------------------
   firebase_core: ^3.8.0
   firebase_auth: ^5.3.3
   cloud_firestore: ^5.4.0
   firebase_storage: ^12.1.0
   firebase_app_check: ^0.3.2+6
 
-  # Auth & utilities
+  # -------------------- Authentication & Utils --------------------
   google_sign_in: ^7.1.1
   email_validator: ^2.1.17
   either_dart: ^1.0.0
 
-  # Image Picker (more stable on iOS 17/18)
-  image_picker: ^1.2.0
+  # -------------------- UI / Design --------------------
+  lottie: ^2.7.0                   # ✅ animated splash + icons
+  google_fonts: ^6.1.0             # ✅ for custom typography
+  cupertino_icons: ^1.0.6
+  intl: ^0.19.0                     # ✅ date & currency formatting
+  shimmer: ^3.0.0                   # ✅ shimmer placeholders
+  animations: ^2.0.11               # ✅ page transitions, hero effects
+  flutter_staggered_animations: ^1.1.1 # ✅ list/grid scroll animations
+  flutter_animate: ^4.5.0           # ✅ simple chained animations
 
-  # UI / Design
-  lottie: ^2.7.0
+  # -------------------- Maps & Location --------------------
   flutter_map: ^6.1.0
   latlong2: ^0.9.0
-  cupertino_icons: ^1.0.6
-  google_fonts: ^6.1.0
-  intl: ^0.19.0
 
-  # Payment & External Launch
+  # -------------------- Media --------------------
+  image_picker: ^1.2.0
+
+  # -------------------- Payment & External Launch --------------------
   webview_flutter: ^4.2.2
   url_launcher: ^6.2.6
   http: ^1.1.0
@@ -44,11 +50,26 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^3.0.0
   flutter_launcher_icons: ^0.13.1
+  flutter_native_splash: ^2.3.10   # ✅ added splash screen generator
 
+# -------------------- App Icon Config --------------------
 flutter_launcher_icons:
   ios: true
+  android: true
   image_path: "assets/images/luwas_logo.png"
   remove_alpha_ios: true
+
+# -------------------- Native Splash Config --------------------
+flutter_native_splash:
+  color: "#003165"                        # background color (your dark blue theme)
+  image: assets/images/luwas_logo.png     # your logo
+  android: true
+  ios: true
+  web: false
+
+  android_12:
+    image: assets/images/luwas_logo.png
+    color: "#003165"
 
 flutter:
   uses-material-design: true
@@ -75,6 +96,8 @@ flutter:
     - assets/images/sagada.webp
     - assets/images/luwas_logo.png
     - assets/google-icon.png
+    - assets/images/fallback.jpg
+    - assets/images/back.jpg
 
   fonts:
     - family: Montserrat

@@ -1,8 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:either_dart/either.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-
 import 'package:luwas_travel_app/main.dart';
+
 import '../repositories/auth_repository.dart';
 import '../repositories/firebase_auth_repository.dart';
 import 'package:luwas_travel_app/features/auth/models/failure.dart';
@@ -16,6 +16,45 @@ class AuthService {
 
   AuthService() {
     _authRepository = FirebaseAuthRepository(firebaseAuth: _auth);
+  }
+
+  // -------------------- Session Validation --------------------
+  /// Current signed-in user
+  User? get currentUser => _auth.currentUser;
+
+  /// Auth stream with token refresh support
+  Stream<User?> authUserStream() => _auth.idTokenChanges();
+
+  /// Check if user is signed in and session valid
+  Future<bool> isSignedIn() async {
+    final user = _auth.currentUser;
+    if (user == null) return false;
+    try {
+      await user.getIdToken(true); // refresh token
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // -------------------- Error Mapper --------------------
+  String _mapAuthError(String code) {
+    switch (code) {
+      case 'invalid-email':
+        return 'Please enter a valid email address.';
+      case 'user-disabled':
+        return 'This account has been disabled. Contact support.';
+      case 'user-not-found':
+        return 'No account found with this email.';
+      case 'wrong-password':
+        return 'Incorrect password. Please try again.';
+      case 'email-already-in-use':
+        return 'This email is already in use.';
+      case 'weak-password':
+        return 'Password is too weak. Please choose a stronger one.';
+      default:
+        return 'Something went wrong. Please try again later.';
+    }
   }
 
   // -------------------- Email/Password Login --------------------
@@ -35,13 +74,10 @@ class AuthService {
       return Right(user);
     } on Failure catch (failure) {
       return Left(failure);
-    } on FirebaseException catch (e) {
-      return Left(Failure(
-        'Couldn’t load your profile (${e.code}). Please try again.',
-        code: e.code,
-      ));
+    } on FirebaseAuthException catch (e) {
+      return Left(Failure(_mapAuthError(e.code), code: e.code));
     } catch (_) {
-      return Left(Failure('Unexpected error. Please try again.', code: 'unknown'));
+      return Left(Failure('Unexpected login error.', code: 'unknown'));
     }
   }
 
@@ -63,13 +99,10 @@ class AuthService {
       return Right(user);
     } on Failure catch (failure) {
       return Left(failure);
-    } on FirebaseException catch (e) {
-      return Left(Failure(
-        'Couldn’t finish setting up your profile (${e.code}).',
-        code: e.code,
-      ));
+    } on FirebaseAuthException catch (e) {
+      return Left(Failure(_mapAuthError(e.code), code: e.code));
     } catch (_) {
-      return Left(Failure('Unexpected error during sign up.', code: 'unknown'));
+      return Left(Failure('Unexpected sign-up error.', code: 'unknown'));
     }
   }
 
@@ -84,37 +117,74 @@ class AuthService {
       return Right(user);
     } on Failure catch (failure) {
       return Left(failure);
-    } on FirebaseException catch (e) {
-      return Left(Failure(
-        'Couldn’t finish Google sign-in (${e.code}).',
-        code: e.code,
-      ));
+    } on FirebaseAuthException catch (e) {
+      return Left(Failure(_mapAuthError(e.code), code: e.code));
     } catch (_) {
-      return Left(Failure('Unexpected error with Google Sign-In.', code: 'unknown'));
+      return Left(Failure('Unexpected Google sign-in error.', code: 'unknown'));
     }
   }
 
+  /// Link Google to an existing email/password account
+  Future<Either<Failure, void>> linkGoogleAccount(User user) async {
+    try {
+      final googleUser = await _authRepository.signInWithGoogle();
+      if (googleUser != null) {
+        final credential = GoogleAuthProvider.credential(
+          idToken: await googleUser.getIdToken(),
+        );
+        await user.linkWithCredential(credential);
+      }
+      return const Right(null);
+    } catch (e) {
+      return Left(Failure('Failed to link Google account.', code: 'link-failed'));
+    }
+  }
+
+  // -------------------- Sign Out --------------------
   Future<void> signOut() async {
     await _authRepository.signOut();
   }
 
+  // -------------------- Reset Password --------------------
   Future<Either<Failure, void>> resetPassword(String email) async {
     try {
       await _authRepository.resetPassword(email.trim());
       return const Right(null);
     } on Failure catch (failure) {
       return Left(failure);
-    } catch (e) {
+    } catch (_) {
       return Left(Failure('Failed to send reset email.', code: 'reset-failed'));
     }
   }
 
-  // -------------------- Firestore user doc bootstrap --------------------
+  // -------------------- Delete Account --------------------
+  Future<Either<Failure, void>> deleteAccount() async {
+    try {
+      await _auth.currentUser?.delete();
+      return const Right(null);
+    } catch (_) {
+      return Left(Failure('Failed to delete account.', code: 'delete-failed'));
+    }
+  }
+
+  // -------------------- Email Verification --------------------
+  Future<bool> isEmailVerified() async {
+    final user = _auth.currentUser;
+    await user?.reload();
+    return user?.emailVerified ?? false;
+  }
+
+  // -------------------- Firestore User Document --------------------
   Future<void> _ensureUserDoc(User user, {String? name}) async {
     final docRef = _firestore.collection('users').doc(user.uid);
-
-    // Regular get() (cache+server) avoids long stalls if the network is slow.
     final snap = await docRef.get();
+
+    final metadata = {
+      'lastLoginAt': FieldValue.serverTimestamp(),
+      'signInMethod': user.providerData.isNotEmpty
+          ? user.providerData.first.providerId
+          : 'password',
+    };
 
     if (!snap.exists) {
       await docRef.set({
@@ -127,10 +197,14 @@ class AuthService {
         'photoUrl': user.photoURL ?? '',
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
+        ...metadata,
       });
     } else {
       await docRef.set(
-        {'updatedAt': FieldValue.serverTimestamp()},
+        {
+          'updatedAt': FieldValue.serverTimestamp(),
+          ...metadata,
+        },
         SetOptions(merge: true),
       );
     }

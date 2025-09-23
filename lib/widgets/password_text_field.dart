@@ -1,4 +1,3 @@
-// lib/widgets/password_text_field.dart
 import 'package:flutter/material.dart';
 
 class PasswordTextField extends StatefulWidget {
@@ -10,7 +9,7 @@ class PasswordTextField extends StatefulWidget {
     super.key,
     required this.passwordController,
     this.labelText = 'Password',
-    this.validatorText = 'Password enter your password',
+    this.validatorText = 'Please enter your password',
   });
 
   @override
@@ -25,16 +24,24 @@ class _PasswordTextFieldState extends State<PasswordTextField> {
     return TextFormField(
       controller: widget.passwordController,
       obscureText: _obscureText,
-      // REMOVED explicit InputDecoration styling for border and label color.
-      // These will now be inherited from ThemeData's inputDecorationTheme in main.dart.
+      cursorColor: Colors.white, // ✅ White cursor
+      style: const TextStyle(color: Colors.white), // ✅ White text
       decoration: InputDecoration(
         labelText: widget.labelText,
-        // If you need an icon, add it here:
-        // prefixIcon: Icon(Icons.lock, color: Theme.of(context).primaryColor),
+        labelStyle: const TextStyle(color: Colors.white70), // ✅ White label
+        hintStyle: const TextStyle(color: Colors.white54), // ✅ White hint
+        enabledBorder: OutlineInputBorder(
+          borderSide: const BorderSide(color: Colors.white),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderSide: const BorderSide(color: Colors.white, width: 2),
+          borderRadius: BorderRadius.circular(12),
+        ),
         suffixIcon: IconButton(
           icon: Icon(
             _obscureText ? Icons.visibility_off : Icons.visibility,
-            color: Theme.of(context).primaryColor, // Ensures eye icon uses the blue theme
+            color: Colors.white, // ✅ White eye toggle
           ),
           onPressed: () {
             setState(() {

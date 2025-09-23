@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
-import 'dart:async';
-
-// Import your Login Page
-import 'package:luwas_travel_app/features/auth/email_password_login/pages/login_page.dart'; // Ensure this path is correct
+import 'package:luwas_travel_app/main.dart'; // ✅ for AuthGate
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -12,7 +9,8 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
 
@@ -25,20 +23,27 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       duration: const Duration(milliseconds: 800),
     )..repeat(reverse: true);
 
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(_animationController);
+    _fadeAnimation =
+        Tween<double>(begin: 0.0, end: 1.0).animate(_animationController);
 
-    // Set a timer to navigate to the Login Page after a delay.
-    Timer(const Duration(seconds: 5), () {
-      // ONLY handle navigation here. The controller will be disposed in the State's dispose method.
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (context) => const LogInPage()),
-      );
+    Future.delayed(const Duration(seconds: 2), () {
+      if (!mounted) return;
+
+      Navigator.of(context).pushReplacement(PageRouteBuilder(
+        pageBuilder: (_, __, ___) => const AuthGate(),
+        transitionsBuilder: (_, animation, __, child) {
+          return FadeTransition(
+            opacity: animation,
+            child: child,
+          );
+        },
+        transitionDuration: const Duration(milliseconds: 700),
+      ));
     });
   }
 
   @override
   void dispose() {
-    // This is the CORRECT and ONLY place to dispose your AnimationController
     _animationController.dispose();
     super.dispose();
   }
@@ -46,7 +51,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Colors.white, // or your theme color
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

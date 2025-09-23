@@ -9,7 +9,7 @@ class MapTab extends StatelessWidget {
   const MapTab({
     super.key,
     required this.latitude,
-    required this.longitude,
+    required this.longitude,x
   });
 
   @override

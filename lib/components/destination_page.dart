@@ -37,21 +37,37 @@ class _DestinationPageState extends State<DestinationPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios, color: Colors.black87),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          "Destinations",
+          style: GoogleFonts.poppins(fontWeight: FontWeight.bold, color: Colors.black87),
+        ),
+        centerTitle: true,
+      ),
       body: SafeArea(
         child: isLoading
             ? const Center(child: CircularProgressIndicator())
             : CustomScrollView(
                 slivers: [
-                  _buildAppBar(),
                   SliverPadding(
                     padding: const EdgeInsets.symmetric(horizontal: 16.0),
                     sliver: SliverList(
                       delegate: SliverChildListDelegate([
                         const SizedBox(height: 20),
-                        Text('Find your sweetest',
-                            style: GoogleFonts.poppins(fontSize: 20, color: Colors.grey[600])),
-                        Text('Destinations',
-                            style: GoogleFonts.poppins(fontSize: 32, fontWeight: FontWeight.bold)),
+                        Text(
+                          'Find your sweetest',
+                          style: GoogleFonts.poppins(fontSize: 20, color: Colors.grey[600]),
+                        ),
+                        Text(
+                          'Destinations',
+                          style: GoogleFonts.poppins(fontSize: 32, fontWeight: FontWeight.bold),
+                        ),
                         const SizedBox(height: 20),
                         _buildCategoryTabs(),
                         const SizedBox(height: 20),
@@ -77,25 +93,6 @@ class _DestinationPageState extends State<DestinationPage> {
                 ],
               ),
       ),
-    );
-  }
-
-  Widget _buildAppBar() {
-    return SliverAppBar(
-      expandedHeight: 0,
-      floating: true,
-      pinned: false,
-      backgroundColor: Colors.white,
-      elevation: 0,
-      automaticallyImplyLeading: false, // ✅ No back arrow
-      title: Text("Destinations",
-          style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87)),
-      actions: [
-        Padding(
-          padding: const EdgeInsets.only(right: 16.0),
-          child: const CircleAvatar(backgroundImage: AssetImage('assets/images/avatar.jpg'), radius: 24),
-        ),
-      ],
     );
   }
 
@@ -142,7 +139,7 @@ class _DestinationPageState extends State<DestinationPage> {
     final data = doc.data() as Map<String, dynamic>;
     final imageUrl = data['imageUrl'] ?? '';
     final title = data['name'] ?? 'No title';
-    final rating = data['rating'] ?? 0.0;
+    final rating = (data['rating'] ?? 0.0).toDouble();
     final id = doc.id;
 
     return GestureDetector(
@@ -150,7 +147,16 @@ class _DestinationPageState extends State<DestinationPage> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => DestinationDetailPage(destinationId: id),
+            builder: (context) => DestinationDetailPage(
+              destination: {
+                'id': id,
+                'title': title,
+                'image': imageUrl,
+                'description': data['description'] ?? '',
+                'rating': rating,
+                'price': (data['price'] ?? 0).toDouble(),
+              },
+            ),
           ),
         );
       },
@@ -158,9 +164,7 @@ class _DestinationPageState extends State<DestinationPage> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(color: Colors.grey.withOpacity(0.1), spreadRadius: 2, blurRadius: 5, offset: const Offset(0, 3)),
-          ],
+          boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 5, offset: const Offset(0, 3))],
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(20),
@@ -189,10 +193,7 @@ class _DestinationPageState extends State<DestinationPage> {
                       children: [
                         Icon(Icons.star_rounded, color: Colors.amber[400], size: 18),
                         const SizedBox(width: 4),
-                        Text(
-                          rating.toString(),
-                          style: GoogleFonts.poppins(fontSize: 14, color: Colors.grey[700]),
-                        ),
+                        Text(rating.toString(), style: GoogleFonts.poppins(fontSize: 14, color: Colors.grey[700])),
                       ],
                     ),
                   ],
